@@ -235,18 +235,170 @@ async function composeLearningQuiz(){
  if(!(M.staff||M.teacher)||!M.learningQuizSelection?.length)return;
  const classes=M.eclasses||[],terms=M.terms||[];
  if(!classes.length||!terms.length)return toast('Aucune classe ou période disponible pour créer le quiz.',true);
- modal('<h2>Composer un quiz à partir du parcours</h2><p class="mu">'+M.learningQuizSelection.length+' exercice(s) sélectionné(s). Le quiz sera créé en brouillon dans votre espace Quiz.</p><div class="field"><label>Classe</label><select id="learnQuizClass">'+classes.map((c,i)=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></div><div class="field"><label>Trimestre / période</label><select id="learnQuizTerm">'+terms.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join('')+'</select></div><div class="field"><label>Titre du quiz</label><input id="learnQuizTitle" value="Grammar and Vocabulary — '+new Date().toLocaleDateString('fr-FR')+'"></div><div class="field"><label>Coefficient</label><input id="learnQuizCoef" type="number" min="0.1" step="0.1" value="1"></div><div class="bar"><button id="learnQuizCancel">Annuler</button><button class="p" id="learnQuizConfirm">Créer le quiz</button></div>');
- document.getElementById('learnQuizCancel').onclick=closeModal;
- document.getElementById('learnQuizConfirm').onclick=async()=>{
-  const classId=document.getElementById('learnQuizClass').value,termId=document.getElementById('learnQuizTerm').value,title=document.getElementById('learnQuizTitle').value.trim(),coefficient=Number(document.getElementById('learnQuizCoef').value);
-  if(!title||!Number.isFinite(coefficient)||coefficient<=0)return toast('Vérifiez le titre et le coefficient.',true);
-  const btn=document.getElementById('learnQuizConfirm');btn.disabled=true;
-  const {data,error}=await sb.rpc('create_quiz_with_questions_v2',{p_class_id:classId,p_term_id:termId,p_title:title,p_questions:M.learningQuizSelection.map(q=>({question_text:q.question_text,points:q.points,choices:q.choices})),p_source:'learning_path',p_coefficient:coefficient,p_scheduled_at:null,p_due_at:null});
-  btn.disabled=false;if(error)return toast(error.message,true);
-  M.learningQuizSelection=[];closeModal();toast('Quiz créé en brouillon avec '+(M.learningQuizSelection.length||'les')+' questions.');go('quizzes');
- };
+ const classId=prompt('Saisissez le numéro de la classe dans la liste :\\n'+classes.map((c,i)=>(i+1)+'. '+c.name).join('\\n'),'1');
+ if(classId===null)return;const cl=classes[Number(classId)-1];if(!cl)return toast('Classe invalide.',true);
+ const termId=prompt('Saisissez le numéro de la période :\\n'+terms.map((t,i)=>(i+1)+'. '+t.name).join('\\n'),'1');
+ if(termId===null)return;const term=terms[Number(termId)-1];if(!term)return toast('Période invalide.',true);
+ const title=prompt('Titre du quiz :','Grammar and Vocabulary — '+new Date().toLocaleDateString('fr-FR'));if(!title?.trim())return;
+ const coefficient=Number(prompt('Coefficient du quiz :','1')||1);if(!Number.isFinite(coefficient)||coefficient<=0)return toast('Coefficient invalide.',true);
+ const {data,error}=await sb.rpc('create_quiz_with_questions_v2',{p_class_id:cl.id,p_term_id:term.id,p_title:title.trim(),p_questions:M.learningQuizSelection.map(q=>({question_text:q.question_text,points:q.points,choices:q.choices})),p_source:'learning_path',p_coefficient:coefficient,p_scheduled_at:null,p_due_at:null});
+ if(error)return toast(error.message,true);
+ M.learningQuizSelection=[];toast('Quiz créé en brouillon avec '+(await sb.from('quiz_questions').select('id',{count:'exact',head:true}).eq('quiz_id',data)).count+' question(s).');
+ go('quizzes');
 }
-n\nCette action définitive supprimera les notes et résultats associés ainsi que tout quiz lié à cette évaluation. Un code d’accès administrateur sera ensuite exigé.'))return;
+
+async function home(){
+ if(M.staff||M.teacher){
+  const [st,ev,rc,msg]=await Promise.all([
+   sb.from('students').select('*',{count:'exact',head:true}),
+   sb.from('assessments').select('*',{count:'exact',head:true}).eq('subject_id',M.english?.id),
+   sb.from('report_cards').select('status').eq('academic_year_id',M.eclasses[0]?.academic_year_id),
+   sb.from('messages').select('id',{count:'exact',head:true}).eq('recipient_profile_id',M.me.id).is('read_at',null)
+  ]);
+  const by={};(rc.data||[]).forEach(x=>by[x.status]=(by[x.status]||0)+1);
+  V().innerHTML='<div class="card hero"><h2 style="margin:0 0 6px">Espace Anglais</h2><div class="mu">Gestion des classes, notes, bulletins et échanges autour de l’anglais.</div></div><div class="grid"><div class="card"><div class="k">'+(M.eclasses?.length||0)+'</div><div class="mu">Classes d’anglais</div></div><div class="card"><div class="k">'+(st.count||0)+'</div><div class="mu">Élèves de l’établissement</div></div><div class="card"><div class="k">'+(ev.count||0)+'</div><div class="mu">Évaluations d’anglais</div></div><div class="card"><div class="k">'+(msg.count||0)+'</div><div class="mu">Messages non lus</div></div></div><div class="card"><b>Bulletins</b><div class="bar" style="margin-top:8px">'+Object.keys(ST).map(s=>'<span class="tag">'+ST[s]+' : '+(by[s]||0)+'</span>').join('')+'</div></div><div class="card"><b>Mode actuel</b><p class="mu">La plateforme conserve l’architecture complète de l’établissement, mais l’espace utilisateur est volontairement limité à la matière <b>Anglais</b>.</p></div>';
+ }else{
+  if(M.student){const q=await sb.from('enrollments').select('class_id,classes(name,levels(name))').eq('student_id',M.student.id).is('withdrawn_at',null).order('enrolled_at',{ascending:false}).limit(1).maybeSingle();const c=q.data?.classes;V().innerHTML='<div class="card hero"><h2 style="margin:0">Espace Anglais</h2><p class="mu">Bonjour '+esc(M.student.first_name)+'. Voici votre suivi en anglais.</p></div><div class="card"><b>Classe</b><p>'+esc(c?.name||'')+' · '+esc(c?.levels?.name||'')+'</p></div>'}
+  else{const q=await sb.from('parent_student').select('student_id,students(id,first_name,last_name)').eq('parent_id',M.parent.id);M.children=(q.data||[]).map(x=>x.students);V().innerHTML='<div class="card hero"><h2 style="margin:0">Espace Parent</h2><p class="mu">Suivi des élèves rattachés à votre compte — matière : anglais.</p></div><div class="card">'+(M.children||[]).map(x=>'<span class="tag" style="margin:4px">'+esc(x.first_name)+' '+esc(x.last_name)+'</span>').join('')+'</div>'}
+ }
+}
+
+async function editStudentName(studentId,currentFirst,currentLast,refresh){
+ const first=prompt('Corriger le prénom de l’élève :',currentFirst||'');
+ if(first===null)return;
+ const last=prompt('Corriger le nom de famille de l’élève :',currentLast||'');
+ if(last===null)return;
+ if(!first.trim()||!last.trim())return toast('Le prénom et le nom sont obligatoires.',true);
+ if(first.trim()===(currentFirst||'').trim()&&last.trim()===(currentLast||'').trim())return;
+ if(!confirm('Confirmer la correction du nom de cet élève ? Cette modification sera visible dans les espaces liés à son compte.'))return;
+ const{error}=await sb.rpc('admin_update_student_name',{p_student_id:studentId,p_first_name:first.trim(),p_last_name:last.trim()});
+ if(error)return toast(error.message||'Impossible de modifier le nom.',true);
+ toast('Nom de l’élève mis à jour.');
+ await refresh();
+}
+
+async function access(){
+ if(!M.staff){V().innerHTML='<div class="card">Accès réservé à l’administration.</div>';return}
+ const [st,pa]=await Promise.all([
+  sb.from('students').select('id,first_name,last_name,student_number,email,profile_id').order('last_name').limit(1000),
+  sb.from('parents').select('id,first_name,last_name,email,phone,profile_id').order('last_name').limit(1000)
+ ]);
+ if(st.error||pa.error){V().innerHTML='<div class="card">'+esc(st.error?.message||pa.error?.message||'Erreur de chargement')+'</div>';return}
+ const students=st.data||[], parents=pa.data||[];
+ V().innerHTML='<div class="card hero"><h2 style="margin:0 0 6px">Accès utilisateurs</h2><div class="mu">Pour un élève, une adresse technique @eleves.i2school.local crée un accès sans e-mail de confirmation. Un mot de passe provisoire est affiché une seule fois. Les autres comptes continuent à recevoir une invitation par e-mail.</div></div>'+
+ '<div class="card sc"><div class="bar"><b>Élèves</b><span class="tag">'+students.length+' élèves</span></div>'+
+ '<table><tr><th>Élève</th><th>Matricule</th><th>E-mail</th><th>Accès</th><th></th></tr>'+
+ students.map(x=>'<tr><td><b>'+esc(x.last_name)+' '+esc(x.first_name)+'</b></td><td>'+esc(x.student_number||'—')+'</td><td>'+esc(x.email||'—')+'</td><td><span class="tag">'+(x.profile_id?'Accès créé':'Pas encore d’accès')+'</span></td><td><button data-edit-student="'+x.id+'" data-first="'+esc(x.first_name||'')+'" data-last="'+esc(x.last_name||'')+'">✎ Modifier le nom</button> '+(x.profile_id?'<span class="mu">Déjà activé</span>':'<button data-grant="student" data-id="'+x.id+'">Donner un accès</button>')+'</td></tr>').join('')+
+ '</table></div>'+
+ '<div class="card sc"><div class="bar"><b>Parents</b><span class="tag">'+parents.length+' parents</span></div>'+
+ '<table><tr><th>Parent</th><th>Téléphone</th><th>E-mail</th><th>Accès</th><th></th></tr>'+
+ parents.map(x=>'<tr><td><b>'+esc(x.last_name)+' '+esc(x.first_name)+'</b></td><td>'+esc(x.phone||'—')+'</td><td>'+esc(x.email||'—')+'</td><td><span class="tag">'+(x.profile_id?'Accès créé':'Pas encore d’accès')+'</span></td><td>'+(x.profile_id?'<span class="mu">Déjà activé</span>':'<button data-grant="parent" data-id="'+x.id+'">Donner un accès</button>')+'</td></tr>').join('')+
+ '</table></div>';
+ V().querySelectorAll('[data-grant]').forEach(b=>b.onclick=()=>grantAccess(b.dataset.grant,b.dataset.id));
+ V().querySelectorAll('[data-edit-student]').forEach(b=>b.onclick=()=>editStudentName(b.dataset.editStudent,b.dataset.first,b.dataset.last,()=>access()));
+}
+async function grantAccess(kind,id){
+ const label=kind==='student'?'élève':'parent';
+ const current=await (kind==='student'?sb.from('students').select('first_name,last_name,email,profile_id,student_number').eq('id',id).maybeSingle():sb.from('parents').select('first_name,last_name,email,profile_id').eq('id',id).maybeSingle());
+ if(current.error||!current.data){toast('Utilisateur introuvable',true);return}
+ if(current.data.profile_id){toast('Cet utilisateur possède déjà un accès.',true);return}
+ const studentSlug=String(current.data.student_number||'').toLowerCase().replace(/[^a-z0-9._-]/g,'-');
+ const defaultEmail=kind==='student'&&studentSlug?studentSlug+'@eleves.i2school.local':(current.data.email||'');
+ const email=prompt('Adresse e-mail de '+label+' '+current.data.first_name+' '+current.data.last_name+':',current.data.email||defaultEmail);
+ if(email===null)return;
+ const clean=email.trim().toLowerCase(),internal=kind==='student'&&/^[a-z0-9._-]+@eleves\.i2school\.local$/.test(clean);
+ if(!clean||(!internal&&!/^\S+@\S+\.\S+$/.test(clean))){toast('Adresse e-mail invalide.',true);return}
+ if(!confirm(internal?'Créer un accès direct pour '+current.data.first_name+' '+current.data.last_name+' avec '+clean+' ? Aucun e-mail ne sera envoyé.':'Envoyer une invitation à '+clean+' ?'))return;
+ const {data,error}=await sb.functions.invoke('admin-invite-user',{body:{email:clean,first_name:current.data.first_name,last_name:current.data.last_name,role:kind,school_id:M.me.school_id}});
+ if(error){toast(error.message||'Création du compte impossible',true);return}
+ const profileId=data?.profile?.id;if(!profileId){toast('Compte créé mais profil non retourné.',true);return}
+ const table=kind==='student'?'students':'parents';
+ const {error:linkError}=await sb.from(table).update({profile_id:profileId,email:clean}).eq('id',id);
+ if(linkError){toast('Compte créé mais liaison au dossier impossible : '+linkError.message,true);return}
+ if(data?.temporary_password){
+  modal('<h2>Accès élève créé</h2><p>Identifiant : <b>'+esc(clean)+'</b></p><p>Mot de passe provisoire :</p><p><code style="font-size:18px;overflow-wrap:anywhere">'+esc(data.temporary_password)+'</code></p><p class="mu">Note ou copie ce mot de passe maintenant. Il ne sera plus affiché. L’élève devra choisir un nouveau mot de passe après sa première connexion.</p><div class="bar"><button id="copyTempPassword">Copier le mot de passe</button><button class="p" id="closeTempPassword">J’ai noté le mot de passe</button></div>');
+  document.getElementById('copyTempPassword').onclick=async()=>{try{await navigator.clipboard.writeText(data.temporary_password);toast('Mot de passe copié.')}catch(_){toast('Copie automatique indisponible : sélectionne le mot de passe.',true)}};
+  document.getElementById('closeTempPassword').onclick=()=>{closeModal();access()};
+ }else{toast('Invitation envoyée à '+clean);access()}
+}
+async function classes(){
+ V().innerHTML='<div class="bar"><select id="classPick"></select>'+(M.staff?'<button class="p" id="newStudentBtn">+ Nouvel élève</button>':'')+'<button id="addExistingBtnTop">Ajouter un élève existant</button></div><div id="rosterView"></div>';
+ const pick=document.getElementById('classPick');
+ pick.innerHTML=opts(M.eclasses,'id',x=>x.name,M.cls);
+ pick.value=M.cls||M.eclasses[0]?.id||'';
+ M.cls=pick.value;
+ pick.onchange=()=>{M.cls=pick.value;renderRoster()};
+ document.getElementById('newStudentBtn')?.addEventListener('click',studentForm);
+ document.getElementById('addExistingBtnTop').addEventListener('click',existingStudentForm);
+ await renderRoster();
+}
+async function renderRoster(){
+ const pick=document.getElementById('classPick'); if(!pick)return;
+ M.cls=pick.value;
+ const box=document.getElementById('rosterView');
+ box.innerHTML='<div class="card empty">Chargement des élèves…</div>';
+ const {data,error}=await sb.rpc('get_managed_class_roster',{p_class_id:M.cls});
+ if(error){box.innerHTML='<div class="card">'+esc(error.message)+'</div>';return}
+ box.innerHTML='<div class="card sc"><div class="bar"><b>'+esc(M.eclasses.find(x=>x.id===M.cls)?.name||'Classe')+'</b><span class="tag">'+(data?.length||0)+' élèves</span></div><table><tr><th>#</th><th>Élève</th><th>Matricule</th><th>Accès</th><th></th></tr>'+(data||[]).map((x,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(x.last_name)+' '+esc(x.first_name)+'</b><div class="mu">'+esc(x.email||'')+'</div></td><td>'+esc(x.student_number||'—')+'</td><td><span class="tag">'+(x.has_login?'Accès créé':'Pas encore d’accès')+'</span></td><td><button data-roster-edit-student="'+x.student_id+'" data-first="'+esc(x.first_name||'')+'" data-last="'+esc(x.last_name||'')+'">✎ Modifier le nom</button> '+(M.staff?'<button data-move-student="'+x.student_id+'" data-name="'+esc(x.last_name)+' '+esc(x.first_name)+'">⇄ Transférer</button> ':'')+'<button class="d" data-remove-student="'+x.student_id+'">Retirer</button></td></tr>').join('')+'</table></div>';
+ box.querySelectorAll('[data-roster-edit-student]').forEach(b=>b.addEventListener('click',()=>editStudentName(b.dataset.rosterEditStudent,b.dataset.first,b.dataset.last,()=>renderRoster())));
+ box.querySelectorAll('[data-move-student]').forEach(b=>b.addEventListener('click',()=>transferStudentForm(b.dataset.moveStudent,b.dataset.name)));
+ box.querySelectorAll('[data-remove-student]').forEach(b=>b.addEventListener('click',async()=>{
+   if(!confirm('Retirer cet élève de la classe ? Son historique sera conservé.'))return;
+   const {error}=await sb.rpc('remove_student_from_managed_class',{p_student_id:b.dataset.removeStudent,p_class_id:M.cls,p_withdrawn_at:new Date().toISOString().slice(0,10)});
+   if(error)toast(error.message,true);else{toast('Élève retiré de la classe');await renderRoster()}
+ }));
+}
+function transferStudentForm(sid,name){
+ const others=(M.eclasses||[]).filter(c=>c.id!==M.cls);
+ if(!others.length){toast('Aucune autre classe disponible.',true);return}
+ modal('<button class="close" onclick="closeModal()">×</button><h2>Transférer un élève</h2><p class="mu"><b>'+esc(name)+'</b> quitte la classe actuelle et rejoint la classe choisie. Son compte, ses parents et son historique sont conservés. Sa ligne du relevé officiel suit l’élève.</p><div class="field"><label>Nouvelle classe</label><select id="transferTargetClass">'+opts(others,'id',x=>x.name)+'</select></div><div class="bar"><button onclick="closeModal()">Annuler</button><button class="p" id="moveBtn">Transférer</button></div>');
+ document.getElementById('moveBtn').onclick=async()=>{const mb=document.getElementById('moveBtn');const target=document.getElementById('transferTargetClass').value;if(!target){toast('Choisissez une classe.',true);return}mb.disabled=true;const {data,error}=await sb.rpc('admin_move_student_to_class',{p_student_id:sid,p_to_class_id:target,p_move_roster:true});mb.disabled=false;if(error){toast(error.message,true);return}closeModal();toast('Élève transféré'+(data&&data.marks_left_in_old_class?' — '+data.marks_left_in_old_class+' note(s) restent dans l’ancienne classe.':'.'));renderRoster()}
+}
+function studentForm(){
+
+ modal('<button class="close" onclick="closeModal()">×</button><h2>Créer un élève</h2><p class="mu">Avec un e-mail, Supabase envoie une invitation. Sans e-mail, l’élève est inscrit sans accès.</p><div class="two"><div class="field"><label>Prénom *</label><input id="sf"></div><div class="field"><label>Nom *</label><input id="sl"></div><div class="field"><label>Matricule</label><input id="sn"></div><div class="field"><label>E-mail de l’élève</label><input id="se" type="email"></div><div class="field"><label>Téléphone</label><input id="sp"></div><div class="field"><label>Date de naissance</label><input id="sd" type="date"></div></div><div class="bar"><button onclick="closeModal()">Annuler</button><button class="p" id="createStudentBtn">Créer et inscrire</button></div>');
+ createStudentBtn.onclick=async()=>{if(!sf.value.trim()||!sl.value.trim())return toast('Prénom et nom obligatoires',true);createStudentBtn.disabled=true;const {data,error}=await sb.functions.invoke('admin-create-student',{body:{first_name:sf.value.trim(),last_name:sl.value.trim(),student_number:sn.value.trim()||null,email:se.value.trim()||null,phone:sp.value.trim()||null,date_of_birth:sd.value||null,class_id:M.cls,enrolled_at:new Date().toISOString().slice(0,10)}});createStudentBtn.disabled=false;if(error){toast(error.message,true);return}closeModal();toast(data?.message||'Élève créé');renderRoster()}
+}
+async function existingStudentForm(){
+ const {data:students}=await sb.from('students').select('id,first_name,last_name,student_number').order('last_name').limit(1000);
+ modal('<button class="close" onclick="closeModal()">×</button><h2>Ajouter un élève existant</h2><p class="mu">L’élève garde son historique et son éventuel accès.</p><div class="field"><label>Élève</label><select id="existStudent">'+opts(students||[],'id',x=>x.last_name+' '+x.first_name+' — '+(x.student_number||'sans matricule'))+'</select></div><div class="bar"><button onclick="closeModal()">Annuler</button><button class="p" id="addExistingBtn">Ajouter à la classe</button></div>');
+ addExistingBtn.onclick=async()=>{const {error}=await sb.rpc('admin_add_existing_student_to_class',{p_student_id:existStudent.value,p_class_id:M.cls,p_enrolled_at:new Date().toISOString().slice(0,10)});if(error){if(M.staff&&/already has an active enrollment/i.test(error.message)){if(!confirm('Cet élève est déjà dans une autre classe. Le transférer dans celle-ci ?'))return;const r=await sb.rpc('admin_move_student_to_class',{p_student_id:existStudent.value,p_to_class_id:M.cls,p_move_roster:true});if(r.error){toast(r.error.message,true);return}closeModal();toast('Élève transféré dans la classe');renderRoster();return}toast(error.message,true)}else{closeModal();toast('Élève ajouté à la classe');renderRoster()}}
+}
+
+async function notes(){
+ if(!(M.staff||M.teacher))return learnerNotes();
+ const classesForNotes=M.eclasses||[];
+ if(!classesForNotes.length){V().innerHTML='<div class="card empty">Aucune classe d’anglais ne vous est attribuée.</div>';return}
+ V().innerHTML='<div class="bar"><select id="noteClass"></select>'+termSelect()+'<button class="p" id="createEvalBtn">+ Nouvelle évaluation</button></div><div id="evalList"></div><div id="gradeBox"></div>';
+ const pick=document.getElementById('noteClass');
+ pick.innerHTML=opts(classesForNotes,'id',x=>x.name,M.cls);
+ pick.value=M.cls||classesForNotes[0].id;
+ M.cls=pick.value;
+ document.getElementById('ts').value=M.term||M.terms[0]?.id||'';
+ M.term=document.getElementById('ts').value;
+ pick.onchange=()=>{M.cls=pick.value;refreshEvaluationList()};
+ document.getElementById('ts').onchange=()=>{M.term=document.getElementById('ts').value;refreshEvaluationList()};
+ document.getElementById('createEvalBtn').addEventListener('click',()=>createEvaluation(pick.value,document.getElementById('ts').value));
+ await refreshEvaluationList();
+}
+function termSelect(){return '<select id="ts">'+opts(M.terms,'id',x=>x.name,M.term)+'</select>'}
+async function refreshEvaluationList(){
+ const classId=document.getElementById('noteClass')?.value||M.cls;
+ const termId=document.getElementById('ts')?.value||M.term;
+ M.cls=classId;M.term=termId;
+ const box=document.getElementById('evalList'); if(!box)return;
+ box.innerHTML='<div class="card empty">Chargement des évaluations…</div>';
+ const {data,error}=await sb.from('assessments').select('id,title,assessment_date,max_score,coefficient,status,assessment_type').eq('class_id',classId).eq('term_id',termId).eq('subject_id',M.english?.id).order('assessment_date',{ascending:false}).order('created_at',{ascending:false});
+ if(error){box.innerHTML='<div class="card">'+esc(error.message)+'</div>';return}
+ box.innerHTML=data?.length?'<div class="card sc"><div class="bar"><b>Évaluations d’anglais</b><span class="tag">'+data.length+'</span></div><table><tr><th>Évaluation</th><th>Date</th><th>Type</th><th>Barème</th><th>Coef.</th><th>Statut</th><th>Actions</th></tr>'+data.map(a=>'<tr><td><b>'+esc(a.title)+'</b></td><td>'+esc(a.assessment_date||'')+'</td><td>'+esc(a.assessment_type||'—')+'</td><td>/'+a.max_score+'</td><td>'+a.coefficient+'</td><td><span class="tag">'+ST[a.status]+'</span></td><td><button data-grade-id="'+a.id+'">Saisir</button> '+'<button data-delete-eval="'+a.id+'" title="Supprimer l’évaluation et ses notes avec le code administrateur">Supprimer</button>'+'</td></tr>').join('')+'</table><p class="mu">La suppression exige le code d’accès administrateur et retire aussi les notes et le quiz éventuellement lié.</p></div>':'<div class="card empty">Aucune évaluation d’anglais pour cette classe et ce trimestre.</div>';
+ box.querySelectorAll('[data-grade-id]').forEach(b=>b.addEventListener('click',()=>gradeGrid(b.dataset.gradeId)));
+ box.querySelectorAll('[data-delete-eval]').forEach(b=>b.addEventListener('click',()=>deleteEvaluation(b.dataset.deleteEval)));
+}
+async function deleteEvaluation(id){
+ const row=await sb.from('assessments').select('title,status').eq('id',id).maybeSingle();
+ if(row.error)return toast(row.error.message,true);
+ if(!row.data)return toast('Évaluation introuvable.',true);
+ if(!confirm('Confirmer la suppression de l’évaluation « '+row.data.title+' » ?\n\nCette action définitive supprimera les notes et résultats associés ainsi que tout quiz lié à cette évaluation. Un code d’accès administrateur sera ensuite exigé.'))return;
  const adminCode=await requestAdminDeleteCode();if(!adminCode)return toast('Suppression annulée : code non saisi.',true);
  const btn=document.querySelector('[data-delete-eval="'+id+'"]');
  if(btn)btn.disabled=true;
