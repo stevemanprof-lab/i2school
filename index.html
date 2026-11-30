@@ -846,7 +846,7 @@ async function exportQuizPaper(quizId,format){
   return;
  }
  const win=window.open('','_blank');if(!win)return toast('Autorisez les fenêtres pop-up pour créer le PDF.',true);
- win.document.open();win.document.write(html+'<script>window.onload=()=>setTimeout(()=>window.print(),350)<\\/script></body></html>');win.document.close();
+ win.document.open();win.document.write(html.replace('</body></html>','')+'<script>window.onload=()=>setTimeout(()=>window.print(),350)<\\/script></body></html>');win.document.close();
 }
 async function compressQuizImage(file){
  if(!file||!/^image\/(jpeg|png|webp|gif)$/.test(file.type))throw new Error('Choisissez une image JPG, PNG, WebP ou GIF.');
