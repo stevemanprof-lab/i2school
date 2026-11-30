@@ -220,15 +220,33 @@ async function learningLibrary(category){
  const isTeacher=!!(M.staff||M.teacher), isGrammar=category==='grammar', levels=['A1','A2','B1','B2','C1'];
  const box=V(), theme=isGrammar?'grammar-space':'vocabulary-space';
  box.innerHTML='<div class="card empty">Chargement…</div>';
- const [ur,er,pr]=await Promise.all([
-  sb.from('learning_units').select('id,category,cefr_level,title,topic,summary,lesson_content,sort_order').eq('category',category).eq('status','published').order('cefr_level').order('sort_order'),
-  sb.from('learning_exercises').select('id,unit_id,prompt,choices,points,sort_order').order('sort_order'),
-  M.student?sb.from('learning_progress').select('unit_id,status,best_score,attempts').eq('student_id',M.student.id):Promise.resolve({data:[],error:null})
- ]);
- if(ur.error||er.error||pr.error){box.innerHTML='<div class="card">'+esc(ur.error?.message||er.error?.message||pr.error?.message)+'</div>';return}
- const units=ur.data||[], raw=er.data||[], progress=Object.fromEntries((pr.data||[]).map(p=>[p.unit_id,p]));
+ // Charger d'abord les unités de la catégorie, puis uniquement leurs exercices.
+ const ur=await sb.from('learning_units').select('id,category,cefr_level,title,topic,summary,lesson_content,sort_order').eq('category',category).eq('status','published').order('cefr_level').order('sort_order');
+ if(ur.error){box.innerHTML='<div class="card">'+esc(ur.error.message)+'</div>';return}
+ const units=ur.data||[], unitIds=units.map(u=>u.id);
+ let raw=[], progressData=[];
+ if(unitIds.length){
+  for(let i=0;i<unitIds.length;i+=100){
+   const batch=unitIds.slice(i,i+100);
+   const [er,pr]=await Promise.all([
+    sb.from('learning_exercises').select('id,unit_id,prompt,choices,points,sort_order').in('unit_id',batch).order('sort_order'),
+    M.student?sb.from('learning_progress').select('unit_id,status,best_score,attempts').eq('student_id',M.student.id).in('unit_id',batch):Promise.resolve({data:[],error:null})
+   ]);
+   if(er.error||pr.error){box.innerHTML='<div class="card">'+esc(er.error?.message||pr.error?.message)+'</div>';return}
+   raw=raw.concat(er.data||[]);progressData=progressData.concat(pr.data||[]);
+  }
+ }
+ const progress=Object.fromEntries(progressData.map(p=>[p.unit_id,p]));
  let keys=[];
- if(isTeacher&&raw.length){const k=await sb.from('learning_exercise_keys').select('exercise_id,answer_index,explanation').in('exercise_id',raw.map(q=>q.id));if(k.error){box.innerHTML='<div class="card">'+esc(k.error.message)+'</div>';return}keys=k.data||[]}
+ // Les identifiants de corrigés sont récupérés en petits lots pour éviter les URL trop longues.
+ if(isTeacher&&raw.length){
+  const ids=raw.map(q=>q.id);
+  for(let i=0;i<ids.length;i+=80){
+   const k=await sb.from('learning_exercise_keys').select('exercise_id,answer_index,explanation').in('exercise_id',ids.slice(i,i+80));
+   if(k.error){box.innerHTML='<div class="card">'+esc(k.error.message)+'</div>';return}
+   keys=keys.concat(k.data||[]);
+  }
+ }
  const keyMap=Object.fromEntries(keys.map(k=>[k.exercise_id,k]));
  const exercises=raw.map(q=>({...q,...(keyMap[q.id]||{})}));
  const counts=Object.fromEntries(levels.map(l=>[l,units.filter(u=>u.cefr_level===l).length]));
@@ -243,7 +261,7 @@ async function learningLibrary(category){
   const level=document.getElementById('learnLevel').value, term=(document.getElementById('learnSearch').value||'').toLowerCase();
   const filtered=units.filter(u=>(level==='all'||u.cefr_level===level)&&[u.title,u.topic,u.summary].join(' ').toLowerCase().includes(term));
   list.innerHTML=filtered.length?filtered.map(u=>{
-   const c=u.lesson_content||{}, ex=exercises.filter(q=>q.unit_id===u.id), p=progress[u.id], examples=String(c.examples||'').split(' / ').filter(Boolean);
+   const c=u.lesson_content||{}, ex=exercises.filter(q=>q.unit_id===u.id), p=progress[u.id], examples=Array.isArray(c.examples)?c.examples:String(c.examples||'').split(' / ').filter(Boolean);
    let h='<details class="learn-unit" id="learn-unit-'+u.id+'"><summary><span class="learn-unit-icon">'+(isGrammar?'✎':'✦')+'</span><span class="learn-unit-main"><span class="learn-unit-meta"><i>'+u.cefr_level+'</i><i>'+(p?.status==='mastered'?'Maîtrisé':p?'À renforcer':'À découvrir')+'</i></span><b>'+esc(u.title)+'</b><small>'+esc(u.topic||u.summary||'')+'</small></span><span class="learn-unit-count">'+ex.length+' défi(s) <strong>＋</strong></span></summary><div class="learn-unit-body">';
    h+='<div class="learn-explain"><span class="learn-mini-label">'+(isGrammar?'LA RÈGLE EN CLAIR':'LES MOTS À RETENIR')+'</span><p>'+esc(c.explanation||u.summary||'')+'</p></div>';
    if(examples.length)h+='<div class="learn-examples"><b>Exemples</b><ul>'+examples.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
