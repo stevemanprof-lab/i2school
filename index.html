@@ -174,9 +174,10 @@ async function learningLibrary(category){
  const isTeacher=!!(M.staff||M.teacher);
  const box=V();
  box.innerHTML='<div class="card empty">Chargement du parcours…</div>';
- const [ur,er]=await Promise.all([
+ const [ur,er,pr]=await Promise.all([
   sb.from('learning_units').select('id,category,cefr_level,title,topic,summary,lesson_content,sort_order').eq('category',category).eq('status','published').order('cefr_level').order('sort_order'),
-  sb.from('learning_exercises').select('id,unit_id,prompt,choices,answer_index,explanation,points,sort_order').order('sort_order')
+  sb.from('learning_exercises').select('id,unit_id,prompt,choices,answer_index,explanation,points,sort_order').order('sort_order'),
+  M.student?sb.from('learning_progress').select('unit_id,status,best_score,attempts').eq('student_id',M.student.id):Promise.resolve({data:[],error:null})
  ]);
  if(ur.error||er.error){box.innerHTML='<div class="card">'+esc(ur.error?.message||er.error?.message)+'</div>';return}
  const units=ur.data||[], exercises=er.data||[], progressByUnit=Object.fromEntries((pr.data||[]).map(p=>[p.unit_id,p]));
