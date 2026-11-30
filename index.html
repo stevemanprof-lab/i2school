@@ -236,16 +236,17 @@ async function composeLearningQuiz(){
  if(!(M.staff||M.teacher)||!M.learningQuizSelection?.length)return;
  const classes=M.eclasses||[],terms=M.terms||[];
  if(!classes.length||!terms.length)return toast('Aucune classe ou période disponible pour créer le quiz.',true);
- const classId=prompt('Saisissez le numéro de la classe dans la liste :\\n'+classes.map((c,i)=>(i+1)+'. '+c.name).join('\\n'),'1');
- if(classId===null)return;const cl=classes[Number(classId)-1];if(!cl)return toast('Classe invalide.',true);
- const termId=prompt('Saisissez le numéro de la période :\\n'+terms.map((t,i)=>(i+1)+'. '+t.name).join('\\n'),'1');
- if(termId===null)return;const term=terms[Number(termId)-1];if(!term)return toast('Période invalide.',true);
- const title=prompt('Titre du quiz :','Grammar and Vocabulary — '+new Date().toLocaleDateString('fr-FR'));if(!title?.trim())return;
- const coefficient=Number(prompt('Coefficient du quiz :','1')||1);if(!Number.isFinite(coefficient)||coefficient<=0)return toast('Coefficient invalide.',true);
- const {data,error}=await sb.rpc('create_quiz_with_questions_v2',{p_class_id:cl.id,p_term_id:term.id,p_title:title.trim(),p_questions:M.learningQuizSelection.map(q=>({question_text:q.question_text,points:q.points,choices:q.choices})),p_source:'learning_path',p_coefficient:coefficient,p_scheduled_at:null,p_due_at:null});
- if(error)return toast(error.message,true);
- M.learningQuizSelection=[];toast('Quiz créé en brouillon avec '+(await sb.from('quiz_questions').select('id',{count:'exact',head:true}).eq('quiz_id',data)).count+' question(s).');
- go('quizzes');
+ modal('<h2>Composer un quiz à partir du parcours</h2><p class="mu">'+M.learningQuizSelection.length+' exercice(s) sélectionné(s). Le quiz sera créé en brouillon dans votre espace Quiz.</p><div class="field"><label>Classe</label><select id="learnQuizClass">'+classes.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></div><div class="field"><label>Trimestre / période</label><select id="learnQuizTerm">'+terms.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join('')+'</select></div><div class="field"><label>Titre du quiz</label><input id="learnQuizTitle" value="Grammar and Vocabulary — '+new Date().toLocaleDateString('fr-FR')+'"></div><div class="field"><label>Coefficient</label><input id="learnQuizCoef" type="number" min="0.1" step="0.1" value="1"></div><div class="bar"><button id="learnQuizCancel">Annuler</button><button class="p" id="learnQuizConfirm">Créer le quiz</button></div>');
+ document.getElementById('learnQuizCancel').onclick=closeModal;
+ document.getElementById('learnQuizConfirm').onclick=async()=>{
+  const classId=document.getElementById('learnQuizClass').value,termId=document.getElementById('learnQuizTerm').value,title=document.getElementById('learnQuizTitle').value.trim(),coefficient=Number(document.getElementById('learnQuizCoef').value);
+  if(!title||!Number.isFinite(coefficient)||coefficient<=0)return toast('Vérifiez le titre et le coefficient.',true);
+  const btn=document.getElementById('learnQuizConfirm');btn.disabled=true;
+  const selectedCount=M.learningQuizSelection.length;
+  const {data,error}=await sb.rpc('create_quiz_with_questions_v2',{p_class_id:classId,p_term_id:termId,p_title:title,p_questions:M.learningQuizSelection.map(q=>({question_text:q.question_text,points:q.points,choices:q.choices})),p_source:'learning_path',p_coefficient:coefficient,p_scheduled_at:null,p_due_at:null});
+  btn.disabled=false;if(error)return toast(error.message,true);
+  M.learningQuizSelection=[];closeModal();toast('Quiz créé en brouillon avec '+selectedCount+' question(s).');go('quizzes');
+ };
 }
 
 async function home(){
