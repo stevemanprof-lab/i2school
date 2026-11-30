@@ -176,11 +176,15 @@ async function learningLibrary(category){
  box.innerHTML='<div class="card empty">Chargement du parcours…</div>';
  const [ur,er,pr]=await Promise.all([
   sb.from('learning_units').select('id,category,cefr_level,title,topic,summary,lesson_content,sort_order').eq('category',category).eq('status','published').order('cefr_level').order('sort_order'),
-  sb.from('learning_exercises').select('id,unit_id,prompt,choices,answer_index,explanation,points,sort_order').order('sort_order'),
+  sb.from('learning_exercises').select('id,unit_id,prompt,choices,points,sort_order').order('sort_order'),
   M.student?sb.from('learning_progress').select('unit_id,status,best_score,attempts').eq('student_id',M.student.id):Promise.resolve({data:[],error:null})
  ]);
- if(ur.error||er.error){box.innerHTML='<div class="card">'+esc(ur.error?.message||er.error?.message)+'</div>';return}
- const units=ur.data||[], exercises=er.data||[], progressByUnit=Object.fromEntries((pr.data||[]).map(p=>[p.unit_id,p]));
+ if(ur.error||er.error||pr.error){box.innerHTML='<div class="card">'+esc(ur.error?.message||er.error?.message||pr.error?.message)+'</div>';return}
+ const units=ur.data||[], rawExercises=er.data||[], progressByUnit=Object.fromEntries((pr.data||[]).map(p=>[p.unit_id,p]));
+ let keyRows=[];
+ if(isTeacher&&rawExercises.length){const kr=await sb.from('learning_exercise_keys').select('exercise_id,answer_index,explanation').in('exercise_id',rawExercises.map(q=>q.id));if(kr.error){box.innerHTML='<div class="card">'+esc(kr.error.message)+'</div>';return}keyRows=kr.data||[]}
+ const keyById=Object.fromEntries(keyRows.map(k=>[k.exercise_id,k]));
+ const exercises=rawExercises.map(q=>({...q,...(keyById[q.id]||{})}));
  const levels=['A1','A2','B1','B2','C1'];
  const levelCounts=Object.fromEntries(levels.map(l=>[l,units.filter(u=>u.cefr_level===l).length]));
  const title=category==='grammar'?'Parcours de grammaire':'Parcours de vocabulaire';
@@ -215,22 +219,22 @@ async function submitLearningUnit(unitId,allExercises){
  if(!M.student)return;
  const questions=allExercises.filter(q=>q.unit_id===unitId);
  if(!questions.length)return;
- let correct=0,missing=0;
+ const answers=[];let missing=0;
  questions.forEach(q=>{
   const selected=document.querySelector('input[name="learn-'+q.id+'"]:checked');
   const fb=document.getElementById('learn-feedback-'+q.id);
   if(!selected){missing++;if(fb)fb.textContent='Choisissez une réponse.';return}
-  const ok=Number(selected.value)===Number(q.answer_index);if(ok)correct++;
-  if(fb)fb.innerHTML=(ok?'<span style="color:var(--good)">Correct.</span> ':'<span style="color:var(--bad)">Incorrect.</span> ')+esc(q.explanation||'');
+  answers.push({exercise_id:q.id,selected_index:Number(selected.value)});
  });
  if(missing)return toast('Répondez à toutes les questions avant de valider.',true);
- const score=Math.round(correct/questions.length*100);
- const payload={student_id:M.student.id,unit_id:unitId,attempts:1,best_score:score,last_score:score,status:score>=80?'mastered':'in_progress',last_attempt_at:new Date().toISOString()};
- const old=await sb.from('learning_progress').select('attempts,best_score').eq('student_id',M.student.id).eq('unit_id',unitId).maybeSingle();
- payload.attempts=(old.data?.attempts||0)+1;payload.best_score=Math.max(Number(old.data?.best_score||0),score);
- const {error}=await sb.from('learning_progress').upsert(payload,{onConflict:'student_id,unit_id'});
- if(error){toast('Score calculé : '+score+' %. Sauvegarde impossible : '+error.message,true);return}
- toast('Résultat : '+correct+'/'+questions.length+' ('+score+' %). '+(score>=80?'Leçon maîtrisée !':'Continuez vos révisions.'));
+ const result=await sb.rpc('submit_learning_unit_attempt',{p_unit_id:unitId,p_answers:answers});
+ if(result.error)return toast(result.error.message||'Impossible d’enregistrer le résultat.',true);
+ const data=result.data||{};
+ (data.results||[]).forEach(r=>{
+  const fb=document.getElementById('learn-feedback-'+r.exercise_id);
+  if(fb)fb.innerHTML=(r.correct?'<span style="color:var(--good)">Correct.</span> ':'<span style="color:var(--bad)">Incorrect.</span> ')+esc(r.explanation||'');
+ });
+ toast('Résultat : '+data.correct+'/'+data.total+' ('+data.score+' %). '+(data.status==='mastered'?'Leçon maîtrisée !':'Continuez vos révisions.'));
 }
 async function composeLearningQuiz(){
  if(!(M.staff||M.teacher)||!M.learningQuizSelection?.length)return;
