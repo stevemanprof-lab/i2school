@@ -335,7 +335,7 @@ async function composeLearningQuiz(){
   if(!title||!Number.isFinite(coefficient)||coefficient<=0)return toast('Vérifiez le titre et le coefficient.',true);
   const btn=document.getElementById('learnQuizConfirm');btn.disabled=true;
   const selectedCount=M.learningQuizSelection.length;
-  const {data,error}=await sb.rpc('create_quiz_with_questions_v2',{p_class_id:classId,p_term_id:termId,p_title:title,p_questions:M.learningQuizSelection.map(q=>({question_text:q.question_text,points:q.points,choices:q.choices})),p_source:'learning_path',p_coefficient:coefficient,p_scheduled_at:null,p_due_at:null});
+  const {data,error}=await sb.rpc('create_quiz_with_questions_v2',{p_class_id:classId,p_term_id:termId,p_title:title,p_questions:M.learningQuizSelection.map(q=>({question_text:q.question_text,points:q.points,choices:q.choices})),p_source:'native',p_coefficient:coefficient,p_scheduled_at:null,p_due_at:null});
   btn.disabled=false;if(error)return toast(error.message,true);
   M.learningQuizSelection=[];closeModal();toast('Quiz créé en brouillon avec '+selectedCount+' question(s).');go('quizzes');
  };
