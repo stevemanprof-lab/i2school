@@ -12,6 +12,51 @@ button,input,select,textarea{font:inherit;border:1px solid var(--bd);border-radi
 header{position:sticky;top:0;z-index:8;background:var(--card);border-bottom:1px solid var(--bd);padding:10px 18px;display:flex;align-items:center;gap:14px;justify-content:space-between}.brand{font-weight:800}.brand small{display:block;color:var(--mu);font-weight:500;font-size:11px}
 nav{display:flex;gap:5px;flex-wrap:wrap}nav button{border:0;background:transparent}nav button.on{background:var(--ac);color:#fff}
 main{max-width:1180px;margin:auto;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;box-shadow:var(--sh);margin-bottom:14px}.hero{background:linear-gradient(135deg,#087a4b,#0d5f8c);color:#fff}.hero .mu{color:#e8f3ee}.k{font-size:28px;font-weight:800;color:var(--ac)}.mu{color:var(--mu);font-size:13px}.tag{display:inline-block;padding:3px 8px;border-radius:99px;background:#eef4f0;border:1px solid var(--bd);font-size:12px}.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.sc{overflow:auto}table{border-collapse:collapse;width:100%}th,td{padding:9px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:middle}th{font-size:12px;color:var(--mu)}tr.click{cursor:pointer}tr.click:hover{background:#f3f7f4}.empty{padding:24px;text-align:center;color:var(--mu)}textarea{width:100%;min-height:110px;resize:vertical}.field{display:grid;gap:5px;margin-bottom:10px}.field label{font-size:12px;color:var(--mu);font-weight:650}.modal{position:fixed;inset:0;background:#10201966;display:none;align-items:center;justify-content:center;z-index:20;padding:18px}.modal.show{display:flex}.modal>div{max-width:680px;width:100%;max-height:90vh;overflow:auto}.close{float:right}.msg{padding:12px;border:1px solid var(--bd);border-radius:10px;margin:8px 0}.msg.unread{border-left:4px solid var(--ac);background:#f3faf6}tr.rowSkipped{background:#fdecea}tr.rowSkipped td{border-left:3px solid var(--er)}.msg .meta{font-size:12px;color:var(--mu)}#toastRoot{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#173a2a;color:white;padding:11px 17px;border-radius:10px;z-index:30;box-shadow:var(--sh)}#toast.bad{background:var(--er)}.lg{max-width:390px;margin:13vh auto}.loginwrap{min-height:100vh;display:grid;place-items:center;padding:18px}.loginwrap .card{width:100%}.accent{color:var(--ac)}@media(max-width:900px){header{position:static;flex-wrap:wrap;align-items:center}.brand{min-width:auto;flex:0 0 auto}nav{width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;justify-content:flex-start;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}nav button{flex:0 0 auto;white-space:nowrap}.two{grid-template-columns:1fr}main{padding:12px}}@media print{header,.np,#toastRoot,.bar button,.bar select{display:none!important}.card{box-shadow:none}.sc{overflow:visible!important}table{font-size:11px}#mxTable th,#mxTable td{padding:4px 6px}}
+
+/* Identités visuelles dédiées aux espaces d'apprentissage */
+.grammar-space,.vocabulary-space{border-radius:22px;padding:24px;margin:0 0 18px;color:#fff;overflow:hidden}
+.grammar-space{background:radial-gradient(circle at 88% 15%,#ffffff30 0 9%,transparent 10%),linear-gradient(125deg,#243b83,#5268c8 62%,#8294e8)}
+.vocabulary-space{background:radial-gradient(circle at 88% 15%,#ffffff30 0 9%,transparent 10%),linear-gradient(125deg,#086c63,#159b8a 62%,#8bc9a8)}
+.learn-top{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.learn-eyebrow{font-size:10px;font-weight:800;letter-spacing:1.4px;opacity:.8}
+.learn-top h1{font-size:clamp(25px,4vw,36px);margin:8px 0;font-weight:850}
+.learn-top p{max-width:650px;margin:0;color:#f1f5ff;font-size:14px;line-height:1.55}
+.learn-mascot{width:105px;height:105px;flex:0 0 105px;border-radius:30px;background:#ffffff20;border:1px solid #ffffff55;display:grid;place-items:center;font-size:29px;font-weight:900;transform:rotate(5deg)}
+.learn-levels{display:flex;gap:7px;flex-wrap:wrap;margin-top:17px}
+.learn-levels span{font-size:11px;padding:6px 10px;border-radius:30px;background:#ffffff20;border:1px solid #ffffff45}
+.learn-stats{display:flex;gap:0;margin-top:20px;padding-top:14px;border-top:1px solid #ffffff40;flex-wrap:wrap}
+.learn-stats div{min-width:105px;padding:0 18px 0 0;margin-right:18px;border-right:1px solid #ffffff40;display:grid;gap:1px}
+.learn-stats div:last-child{border:0}.learn-stats b{font-size:23px}.learn-stats span{font-size:11px;opacity:.85}
+.learn-toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:16px 0}
+.learn-search{display:flex;align-items:center;gap:8px;flex:1;min-width:190px;background:#fff;border:1px solid var(--bd);border-radius:12px;padding:0 11px}
+.learn-search span{font-size:23px;color:var(--mu)}.learn-search input{border:0;outline:0;width:100%;min-width:0}
+.learn-toolbar select,.learn-random{border-radius:12px;min-height:42px}
+.learn-random{background:#fff8df;border-color:#f1d67b;color:#745300;font-weight:750}
+.learn-intro{display:flex;gap:10px;background:#fff;border:1px solid var(--bd);border-radius:13px;padding:13px 15px;margin-bottom:19px;font-size:13px}
+.learn-intro b{white-space:nowrap;color:#4056ad}.learn-section-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:8px 2px 10px}
+.learn-section-title h2{font-size:19px;margin:0}.learn-section-title span{font-size:12px;color:var(--mu)}
+.learn-unit-list{display:grid;gap:10px}.learn-unit{background:#fff;border:1px solid var(--bd);border-left:4px solid #6578d1;border-radius:15px;overflow:hidden;box-shadow:0 4px 15px #173b2b08}
+.vocabulary-space~.learn-unit-list .learn-unit{border-left-color:#20a18d}
+.learn-unit summary{list-style:none;display:flex;align-items:center;gap:12px;padding:15px;cursor:pointer}.learn-unit summary::-webkit-details-marker{display:none}
+.learn-unit-icon{width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:13px;background:#eef0ff;color:#4056ad;font-size:21px}
+.vocabulary-space~.learn-unit-list .learn-unit-icon{background:#e5f6f1;color:#08766b}
+.learn-unit-main{display:grid;gap:3px;min-width:0;flex:1}.learn-unit-main>b{font-size:15px}.learn-unit-main small{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.learn-unit-meta{display:flex;gap:6px}.learn-unit-meta i{font-style:normal;font-size:10px;color:#5263ad;background:#eff1ff;border-radius:20px;padding:2px 7px}.learn-unit-meta i+i{color:#64716a;background:#f0f4f1}
+.learn-unit-count{font-size:11px;color:var(--mu);white-space:nowrap}.learn-unit-count strong{display:inline-grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#f0f3f7;margin-left:5px;font-size:15px;color:var(--tx)}
+.learn-unit[open] .learn-unit-count strong{transform:rotate(45deg)}.learn-unit-body{padding:0 16px 17px 69px}
+.learn-explain,.learn-tip,.learn-error{border-radius:12px;padding:12px 14px;margin:8px 0;background:#f4f6ff}.vocabulary-space~.learn-unit-list .learn-explain{background:#eff9f5}
+.learn-mini-label{font-size:10px;letter-spacing:1px;font-weight:850;color:#5263ad}.vocabulary-space~.learn-unit-list .learn-mini-label{color:#08766b}
+.learn-explain p,.learn-tip p,.learn-error p{margin:5px 0 0;line-height:1.6;font-size:13px}.learn-examples{padding:8px 2px}.learn-examples ul{margin:6px 0;padding-left:20px;line-height:1.7;font-size:13px}
+.learn-tip{background:#fff8df}.learn-error{background:#fff1ed}.learn-practice-head{display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px}.learn-practice-head span{font-size:11px;color:var(--mu)}
+.learn-question{border:1px solid var(--bd);border-radius:12px;padding:12px;margin:8px 0}.learn-question>p{margin:0 0 9px;font-size:13px}
+.learn-choice{display:flex;align-items:center;gap:8px;padding:8px 9px;margin:4px 0;border-radius:9px;background:#f7f8fa;font-size:13px;cursor:pointer}
+.learn-choice:has(input:checked){background:#e9efff;outline:1px solid #9aa9ed}.vocabulary-space~.learn-unit-list .learn-choice:has(input:checked){background:#e5f6f1;outline-color:#80c8b8}
+.learn-choice input{accent-color:#5268c8}.vocabulary-space~.learn-unit-list .learn-choice input{accent-color:#159b8a}
+.learn-select{display:block;font-size:11px;color:var(--mu);margin:6px 0}.learn-feedback{font-size:12px;margin-top:7px}
+.learn-check{border:0;border-radius:11px;background:#4056ad;color:#fff;padding:11px 16px;font-weight:750;margin-top:10px}.vocabulary-space~.learn-unit-list .learn-check{background:#08766b}
+.learn-teacher{border-style:dashed}
+@media(max-width:600px){.grammar-space,.vocabulary-space{padding:18px;border-radius:17px}.learn-mascot{width:70px;height:70px;flex-basis:70px;border-radius:22px;font-size:23px}.learn-stats div{min-width:85px;margin-right:10px;padding-right:10px}.learn-unit-body{padding:0 12px 14px}.learn-unit summary{padding:12px;gap:9px}.learn-unit-icon{width:36px;height:36px;flex-basis:36px}.learn-unit-count{font-size:0}.learn-unit-count strong{font-size:15px}.learn-intro{display:grid;gap:3px}}
+
 </style>
 </head>
 <body><div id="app"></div><div id="toastRoot" hidden></div><div id="modalRoot" class="modal"><div class="card" id="modalBody"></div></div>
@@ -167,53 +212,78 @@ function go(t){M.tab=t;document.querySelectorAll('#nav button').forEach(b=>b.cla
 const V=()=>document.getElementById('view');
 
 
+
 async function grammar(){return learningLibrary('grammar')}
 async function vocabulary(){return learningLibrary('vocabulary')}
 async function learningLibrary(category){
  M.learningQuizSelection=M.learningQuizSelection||[];
- const isTeacher=!!(M.staff||M.teacher);
- const box=V();
- box.innerHTML='<div class="card empty">Chargement du parcours…</div>';
+ const isTeacher=!!(M.staff||M.teacher), isGrammar=category==='grammar', levels=['A1','A2','B1','B2','C1'];
+ const box=V(), theme=isGrammar?'grammar-space':'vocabulary-space';
+ box.innerHTML='<div class="card empty">Chargement…</div>';
  const [ur,er,pr]=await Promise.all([
   sb.from('learning_units').select('id,category,cefr_level,title,topic,summary,lesson_content,sort_order').eq('category',category).eq('status','published').order('cefr_level').order('sort_order'),
   sb.from('learning_exercises').select('id,unit_id,prompt,choices,points,sort_order').order('sort_order'),
   M.student?sb.from('learning_progress').select('unit_id,status,best_score,attempts').eq('student_id',M.student.id):Promise.resolve({data:[],error:null})
  ]);
  if(ur.error||er.error||pr.error){box.innerHTML='<div class="card">'+esc(ur.error?.message||er.error?.message||pr.error?.message)+'</div>';return}
- const units=ur.data||[], rawExercises=er.data||[], progressByUnit=Object.fromEntries((pr.data||[]).map(p=>[p.unit_id,p]));
- let keyRows=[];
- if(isTeacher&&rawExercises.length){const kr=await sb.from('learning_exercise_keys').select('exercise_id,answer_index,explanation').in('exercise_id',rawExercises.map(q=>q.id));if(kr.error){box.innerHTML='<div class="card">'+esc(kr.error.message)+'</div>';return}keyRows=kr.data||[]}
- const keyById=Object.fromEntries(keyRows.map(k=>[k.exercise_id,k]));
- const exercises=rawExercises.map(q=>({...q,...(keyById[q.id]||{})}));
- const levels=['A1','A2','B1','B2','C1'];
- const levelCounts=Object.fromEntries(levels.map(l=>[l,units.filter(u=>u.cefr_level===l).length]));
- const title=category==='grammar'?'Parcours de grammaire':'Parcours de vocabulaire';
- box.innerHTML='<div class="card hero"><h2 style="margin:0 0 6px">'+title+'</h2><p class="mu">Progressez du niveau A1 au niveau C1. Leçons originales, exemples ancrés dans la vie quotidienne au Gabon et exercices corrigés.</p><div class="bar">'+levels.map(l=>'<span class="tag">'+l+' · '+levelCounts[l]+' leçon(s)</span>').join('')+'</div></div>'+
- (isTeacher?'<div class="card"><div class="bar"><b>Composer un quiz à partir du parcours</b><span class="tag" id="learnSelectedCount">'+M.learningQuizSelection.length+' question(s) sélectionnée(s)</span><button id="learnCreateQuiz" class="p" '+(!M.learningQuizSelection.length?'disabled':'')+'>Créer un quiz avec la sélection</button><button id="learnClearSelection">Vider la sélection</button></div><p class="mu">Cochez les exercices à intégrer au quiz. Ils seront copiés dans un quiz i2School classique, que vous pourrez ensuite programmer et publier depuis la rubrique Quiz.</p></div>':'')+
- '<div class="bar"><label for="learnLevel">Niveau</label><select id="learnLevel"><option value="all">Tous les niveaux</option>'+levels.map(l=>'<option>'+l+'</option>').join('')+'</select></div><div id="learnUnits"></div>';
+ const units=ur.data||[], raw=er.data||[], progress=Object.fromEntries((pr.data||[]).map(p=>[p.unit_id,p]));
+ let keys=[];
+ if(isTeacher&&raw.length){const k=await sb.from('learning_exercise_keys').select('exercise_id,answer_index,explanation').in('exercise_id',raw.map(q=>q.id));if(k.error){box.innerHTML='<div class="card">'+esc(k.error.message)+'</div>';return}keys=k.data||[]}
+ const keyMap=Object.fromEntries(keys.map(k=>[k.exercise_id,k]));
+ const exercises=raw.map(q=>({...q,...(keyMap[q.id]||{})}));
+ const counts=Object.fromEntries(levels.map(l=>[l,units.filter(u=>u.cefr_level===l).length]));
+ const mastered=units.filter(u=>progress[u.id]?.status==='mastered').length;
+ box.innerHTML='<section class="'+theme+'"><div class="learn-top"><div><div class="learn-eyebrow">I2SCHOOL · APPRENDRE EN S’AMUSANT</div><h1>'+(isGrammar?'✍️ Le laboratoire de grammaire':'💬 L’atelier de vocabulaire')+'</h1><p>'+(isGrammar?'Comprends les règles et construis des phrases correctes.':'Découvre des mots et apprends à les utiliser au quotidien.')+'</p><div class="learn-levels">'+levels.map(l=>'<span>'+l+' <b>'+counts[l]+'</b></span>').join('')+'</div></div><div class="learn-mascot">'+(isGrammar?'A B C':'Hi!')+'</div></div><div class="learn-stats"><div><b>'+units.length+'</b><span>mini-leçons</span></div><div><b>'+exercises.length+'</b><span>exercices</span></div>'+(M.student?'<div><b>'+mastered+'</b><span>notions maîtrisées</span></div>':'<div><b>A1 → C1</b><span>5 niveaux</span></div>')+'</div></section>'+
+ '<div class="learn-toolbar"><div class="learn-search"><span>⌕</span><input id="learnSearch" placeholder="'+(isGrammar?'Chercher une règle…':'Chercher un thème…')+'"></div><select id="learnLevel"><option value="all">Tous les niveaux</option>'+levels.map(l=>'<option value="'+l+'">'+l+'</option>').join('')+'</select><button class="learn-random" id="learnRandom">✦ Surprends-moi</button></div>'+
+ '<div class="learn-intro"><b>'+(isGrammar?'La méthode':'À toi de jouer')+'</b><span>'+(isGrammar?'Ouvre une notion, lis l’explication en français ou en anglais simple, puis entraîne-toi.':'Choisis un thème, découvre les mots et teste tes connaissances.')+'</span></div>'+
+ (isTeacher?'<div class="card learn-teacher"><div class="bar"><b>Composer un quiz</b><span class="tag" id="learnSelectedCount">'+M.learningQuizSelection.length+' question(s)</span><button id="learnCreateQuiz" class="p" '+(!M.learningQuizSelection.length?'disabled':'')+'>Créer le quiz</button><button id="learnClearSelection">Vider</button></div><p class="mu">Sélectionnez des questions à reprendre dans un quiz classique i2School.</p></div>':'')+
+ '<div class="learn-section-title"><h2>'+(isGrammar?'Les notions à explorer':'Les thèmes à découvrir')+'</h2><span>'+units.length+' activités</span></div><div id="learnUnits" class="learn-unit-list"></div>';
  const list=document.getElementById('learnUnits');
  const render=()=>{
-  const level=document.getElementById('learnLevel').value;
-  const filtered=units.filter(u=>level==='all'||u.cefr_level===level);
+  const level=document.getElementById('learnLevel').value, term=(document.getElementById('learnSearch').value||'').toLowerCase();
+  const filtered=units.filter(u=>(level==='all'||u.cefr_level===level)&&[u.title,u.topic,u.summary].join(' ').toLowerCase().includes(term));
   list.innerHTML=filtered.length?filtered.map(u=>{
-   const c=u.lesson_content||{}, ex=exercises.filter(x=>x.unit_id===u.id);
-   const prog=progressByUnit[u.id];
-   return '<article class="card"><div class="bar"><span class="tag">'+u.cefr_level+'</span><span class="tag">'+(category==='grammar'?'Grammaire':'Vocabulaire')+'</span>'+(M.student?'<span class="tag">'+(prog?.status==='mastered'?'Maîtrisé':prog?.status==='in_progress'?'En cours':'À commencer')+(prog?' · '+Number(prog.best_score||0)+' %':'')+'</span>':'')+'</div><h3 style="margin:6px 0">'+esc(u.title)+'</h3><p class="mu">'+esc(u.topic)+' · '+esc(u.summary)+'</p>'+
-    '<div style="line-height:1.65"><p>'+esc(c.explanation||'')+'</p><b>Examples</b><ul>'+String(c.examples||'').split(' / ').map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul><div class="card" style="background:var(--soft);padding:10px"><b>Remember</b><p>'+esc(c.remember||'')+'</p></div><div class="card" style="padding:10px"><b>Common mistakes</b><p>'+esc(c.common_errors||'')+'</p></div></div>'+
-    (ex.length?'<h4>Practice</h4>'+ex.map((q,i)=>'<div class="card" style="padding:10px;margin:8px 0"><p><b>'+(i+1)+'. '+esc(q.prompt)+'</b></p>'+(isTeacher?'<label class="mu"><input type="checkbox" data-learn-select="'+q.id+'"> Ajouter au quiz</label>':'')+q.choices.map((ch,j)=>'<label style="display:block;padding:5px 0"><input type="radio" name="learn-'+q.id+'" value="'+j+'"> '+esc(ch)+'</label>').join('')+'<div id="learn-feedback-'+q.id+'" class="mu"></div></div>').join('')+
-    (M.student?'<button class="p" data-submit-unit="'+u.id+'">Vérifier mes réponses</button>':''):'<p class="mu">Les exercices de cette leçon seront ajoutés prochainement.</p>')+
-    '</article>'
-  }).join(''):'<div class="card empty">Aucune leçon publiée pour ce niveau pour le moment.</div>';
-  if(isTeacher)list.querySelectorAll('[data-learn-select]').forEach(ch=>{ch.checked=M.learningQuizSelection.some(x=>x.id===ch.dataset.learnSelect);ch.onchange=()=>{const q=exercises.find(x=>x.id===ch.dataset.learnSelect);if(ch.checked){if(q&&!M.learningQuizSelection.some(x=>x.id===q.id)){const u=units.find(z=>z.id===q.unit_id);M.learningQuizSelection.push({id:q.id,question_text:q.prompt,points:q.points||1,choices:q.choices.map((t,j)=>({text:t,is_correct:j===q.answer_index})),label:u?.title||''})}}else M.learningQuizSelection=M.learningQuizSelection.filter(x=>x.id!==ch.dataset.learnSelect);updateLearnSelection()}})
-  list.querySelectorAll('[data-submit-unit]').forEach(b=>b.onclick=()=>submitLearningUnit(b.dataset.submitUnit,exercises));
+   const c=u.lesson_content||{}, ex=exercises.filter(q=>q.unit_id===u.id), p=progress[u.id], examples=String(c.examples||'').split(' / ').filter(Boolean);
+   let h='<details class="learn-unit" id="learn-unit-'+u.id+'"><summary><span class="learn-unit-icon">'+(isGrammar?'✎':'✦')+'</span><span class="learn-unit-main"><span class="learn-unit-meta"><i>'+u.cefr_level+'</i><i>'+(p?.status==='mastered'?'Maîtrisé':p?'À renforcer':'À découvrir')+'</i></span><b>'+esc(u.title)+'</b><small>'+esc(u.topic||u.summary||'')+'</small></span><span class="learn-unit-count">'+ex.length+' défi(s) <strong>＋</strong></span></summary><div class="learn-unit-body">';
+   h+='<div class="learn-explain"><span class="learn-mini-label">'+(isGrammar?'LA RÈGLE EN CLAIR':'LES MOTS À RETENIR')+'</span><p>'+esc(c.explanation||u.summary||'')+'</p></div>';
+   if(examples.length)h+='<div class="learn-examples"><b>Exemples</b><ul>'+examples.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
+   if(c.remember)h+='<div class="learn-tip"><b>À retenir</b><p>'+esc(c.remember)+'</p></div>';
+   if(c.common_errors)h+='<div class="learn-error"><b>Attention</b><p>'+esc(c.common_errors)+'</p></div>';
+   if(ex.length){
+    h+='<div class="learn-practice-head"><b>'+(isGrammar?'À toi de pratiquer':'À toi de jouer')+'</b><span>'+ex.length+' question(s)</span></div>';
+    h+=ex.map((q,i)=>{
+     let qh='<div class="learn-question"><p><b>'+(i+1)+'. '+esc(q.prompt)+'</b></p>';
+     if(isTeacher)qh+='<label class="learn-select"><input type="checkbox" data-learn-select="'+q.id+'"> Ajouter au quiz</label>';
+     qh+=q.choices.map((ch,j)=>'<label class="learn-choice"><input type="radio" name="learn-'+q.id+'" value="'+j+'"> <span>'+esc(ch)+'</span></label>').join('');
+     return qh+'<div id="learn-feedback-'+q.id+'" class="learn-feedback"></div></div>';
+    }).join('');
+    if(M.student)h+='<button class="learn-check" data-submit-unit="'+u.id+'">Vérifier mes réponses →</button>';
+   }else h+='<p class="mu">Les exercices seront ajoutés prochainement.</p>';
+   return h+'</div></details>';
+  }).join(''):'<div class="card empty">Aucune activité trouvée. Essaie un autre mot ou un autre niveau.</div>';
+  if(isTeacher)list.querySelectorAll('[data-learn-select]').forEach(ch=>{
+   ch.checked=M.learningQuizSelection.some(x=>x.id===ch.dataset.learnSelect);
+   ch.onchange=()=>{
+    const q=exercises.find(x=>x.id===ch.dataset.learnSelect);
+    if(ch.checked&&q&&!M.learningQuizSelection.some(x=>x.id===q.id)){const u=units.find(z=>z.id===q.unit_id);M.learningQuizSelection.push({id:q.id,question_text:q.prompt,points:q.points||1,choices:q.choices.map((t,j)=>({text:t,is_correct:j===q.answer_index})),label:u?.title||''})}
+    if(!ch.checked)M.learningQuizSelection=M.learningQuizSelection.filter(x=>x.id!==ch.dataset.learnSelect);
+    updateSelection();
+   };
+  });
+  list.querySelectorAll('[data-submit-unit]').forEach(btn=>btn.onclick=()=>submitLearningUnit(btn.dataset.submitUnit,exercises));
  };
- const updateLearnSelection=()=>{const n=document.getElementById('learnSelectedCount');if(n)n.textContent=M.learningQuizSelection.length+' question(s) sélectionnée(s)';const b=document.getElementById('learnCreateQuiz');if(b)b.disabled=!M.learningQuizSelection.length};
+ const updateSelection=()=>{const n=document.getElementById('learnSelectedCount'),b=document.getElementById('learnCreateQuiz');if(n)n.textContent=M.learningQuizSelection.length+' question(s)';if(b)b.disabled=!M.learningQuizSelection.length};
  document.getElementById('learnLevel').onchange=render;
- if(isTeacher){
-  document.getElementById('learnClearSelection').onclick=()=>{M.learningQuizSelection=[];render();updateLearnSelection()};
-  document.getElementById('learnCreateQuiz').onclick=composeLearningQuiz;
- }
- render();updateLearnSelection();
+ document.getElementById('learnSearch').oninput=render;
+ document.getElementById('learnRandom').onclick=()=>{
+  const level=document.getElementById('learnLevel').value, term=(document.getElementById('learnSearch').value||'').toLowerCase();
+  const choices=units.filter(u=>(level==='all'||u.cefr_level===level)&&[u.title,u.topic,u.summary].join(' ').toLowerCase().includes(term));
+  if(!choices.length)return toast('Aucune notion disponible.',true);
+  const u=choices[Math.floor(Math.random()*choices.length)];document.getElementById('learnLevel').value=u.cefr_level;render();
+  const target=document.getElementById('learn-unit-'+u.id);if(target){target.open=true;target.scrollIntoView({behavior:'smooth',block:'center'})}
+ };
+ if(isTeacher){document.getElementById('learnClearSelection').onclick=()=>{M.learningQuizSelection=[];render();updateSelection()};document.getElementById('learnCreateQuiz').onclick=composeLearningQuiz}
+ render();updateSelection();
 }
 async function submitLearningUnit(unitId,allExercises){
  if(!M.student)return;
