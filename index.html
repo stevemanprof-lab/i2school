@@ -161,10 +161,90 @@ function shell(tabs){
  document.getElementById('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
  document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.tab));go(tabs[0][0])
 }
-function staffShell(){shell([['home','Accueil'],['classes','Mes classes'],['access','Accès'],['notes','Notes'],['matrix','Tableau de notes'],['quizzes','Quiz'],['bulletins','Bulletins'],['cahier','Cahier de textes'],['comms','Informations'],['inbox','Messages'],['edt','Emploi du temps']])}
-function learnerShell(){shell([['home','Accueil'],['notes','Mes notes'],['quizzes','Quiz'],['bulletins','Mes bulletins'],['cahier','Cahier de textes'],['comms','Informations'],['inbox','Messages'],['edt','Emploi du temps']])}
-function go(t){M.tab=t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));({home,classes,access,notes,matrix,quizzes,bulletins,cahier,comms,inbox,edt}[t]?.())}
+function staffShell(){shell([['home','Accueil'],['classes','Mes classes'],['access','Accès'],['notes','Notes'],['matrix','Tableau de notes'],['grammar','Grammaire'],['vocabulary','Vocabulaire'],['quizzes','Quiz'],['bulletins','Bulletins'],['cahier','Cahier de textes'],['comms','Informations'],['inbox','Messages'],['edt','Emploi du temps']])}
+function learnerShell(){shell([['home','Accueil'],['grammar','Grammaire'],['vocabulary','Vocabulaire'],['notes','Mes notes'],['quizzes','Quiz'],['bulletins','Mes bulletins'],['cahier','Cahier de textes'],['comms','Informations'],['inbox','Messages'],['edt','Emploi du temps']])}
+function go(t){M.tab=t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));({home,classes,access,notes,matrix,grammar,vocabulary,quizzes,bulletins,cahier,comms,inbox,edt}[t]?.())}
 const V=()=>document.getElementById('view');
+
+
+async function grammar(){return learningLibrary('grammar')}
+async function vocabulary(){return learningLibrary('vocabulary')}
+async function learningLibrary(category){
+ M.learningQuizSelection=M.learningQuizSelection||[];
+ const isTeacher=!!(M.staff||M.teacher);
+ const box=V();
+ box.innerHTML='<div class="card empty">Chargement du parcours…</div>';
+ const [ur,er]=await Promise.all([
+  sb.from('learning_units').select('id,category,cefr_level,title,topic,summary,lesson_content,sort_order').eq('category',category).eq('status','published').order('cefr_level').order('sort_order'),
+  sb.from('learning_exercises').select('id,unit_id,prompt,choices,answer_index,explanation,points,sort_order').order('sort_order')
+ ]);
+ if(ur.error||er.error){box.innerHTML='<div class="card">'+esc(ur.error?.message||er.error?.message)+'</div>';return}
+ const units=ur.data||[], exercises=er.data||[];
+ const levels=['A1','A2','B1','B2','C1'];
+ const levelCounts=Object.fromEntries(levels.map(l=>[l,units.filter(u=>u.cefr_level===l).length]));
+ const title=category==='grammar'?'Parcours de grammaire':'Parcours de vocabulaire';
+ box.innerHTML='<div class="card hero"><h2 style="margin:0 0 6px">'+title+'</h2><p class="mu">Progressez du niveau A1 au niveau C1. Leçons originales, exemples ancrés dans la vie quotidienne au Gabon et exercices corrigés.</p><div class="bar">'+levels.map(l=>'<span class="tag">'+l+' · '+levelCounts[l]+' leçon(s)</span>').join('')+'</div></div>'+
+ (isTeacher?'<div class="card"><div class="bar"><b>Composer un quiz à partir du parcours</b><span class="tag" id="learnSelectedCount">'+M.learningQuizSelection.length+' question(s) sélectionnée(s)</span><button id="learnCreateQuiz" class="p" '+(!M.learningQuizSelection.length?'disabled':'')+'>Créer un quiz avec la sélection</button><button id="learnClearSelection">Vider la sélection</button></div><p class="mu">Cochez les exercices à intégrer au quiz. Ils seront copiés dans un quiz i2School classique, que vous pourrez ensuite programmer et publier depuis la rubrique Quiz.</p></div>':'')+
+ '<div class="bar"><label for="learnLevel">Niveau</label><select id="learnLevel"><option value="all">Tous les niveaux</option>'+levels.map(l=>'<option>'+l+'</option>').join('')+'</select></div><div id="learnUnits"></div>';
+ const list=document.getElementById('learnUnits');
+ const render=()=>{
+  const level=document.getElementById('learnLevel').value;
+  const filtered=units.filter(u=>level==='all'||u.cefr_level===level);
+  list.innerHTML=filtered.length?filtered.map(u=>{
+   const c=u.lesson_content||{}, ex=exercises.filter(x=>x.unit_id===u.id);
+   return '<article class="card"><div class="bar"><span class="tag">'+u.cefr_level+'</span><span class="tag">'+(category==='grammar'?'Grammaire':'Vocabulaire')+'</span></div><h3 style="margin:6px 0">'+esc(u.title)+'</h3><p class="mu">'+esc(u.topic)+' · '+esc(u.summary)+'</p>'+
+    '<div style="line-height:1.65"><p>'+esc(c.explanation||'')+'</p><b>Examples</b><ul>'+String(c.examples||'').split(' / ').map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul><div class="card" style="background:var(--soft);padding:10px"><b>Remember</b><p>'+esc(c.remember||'')+'</p></div><div class="card" style="padding:10px"><b>Common mistakes</b><p>'+esc(c.common_errors||'')+'</p></div></div>'+
+    (ex.length?'<h4>Practice</h4>'+ex.map((q,i)=>'<div class="card" style="padding:10px;margin:8px 0"><p><b>'+(i+1)+'. '+esc(q.prompt)+'</b></p>'+(isTeacher?'<label class="mu"><input type="checkbox" data-learn-select="'+q.id+'"> Ajouter au quiz</label>':'')+q.choices.map((ch,j)=>'<label style="display:block;padding:5px 0"><input type="radio" name="learn-'+q.id+'" value="'+j+'"> '+esc(ch)+'</label>').join('')+'<div id="learn-feedback-'+q.id+'" class="mu"></div></div>').join('')+
+    (M.student?'<button class="p" data-submit-unit="'+u.id+'">Vérifier mes réponses</button>':''):'<p class="mu">Les exercices de cette leçon seront ajoutés prochainement.</p>')+
+    '</article>'
+  }).join(''):'<div class="card empty">Aucune leçon publiée pour ce niveau pour le moment.</div>';
+  if(isTeacher)list.querySelectorAll('[data-learn-select]').forEach(ch=>{ch.checked=M.learningQuizSelection.some(x=>x.id===ch.dataset.learnSelect);ch.onchange=()=>{const q=exercises.find(x=>x.id===ch.dataset.learnSelect);if(ch.checked){if(q&&!M.learningQuizSelection.some(x=>x.id===q.id)){const u=units.find(z=>z.id===q.unit_id);M.learningQuizSelection.push({id:q.id,question_text:q.prompt,points:q.points||1,choices:q.choices.map((t,j)=>({text:t,is_correct:j===q.answer_index})),label:u?.title||''})}}else M.learningQuizSelection=M.learningQuizSelection.filter(x=>x.id!==ch.dataset.learnSelect);updateLearnSelection()}})
+  list.querySelectorAll('[data-submit-unit]').forEach(b=>b.onclick=()=>submitLearningUnit(b.dataset.submitUnit,exercises));
+ };
+ const updateLearnSelection=()=>{const n=document.getElementById('learnSelectedCount');if(n)n.textContent=M.learningQuizSelection.length+' question(s) sélectionnée(s)';const b=document.getElementById('learnCreateQuiz');if(b)b.disabled=!M.learningQuizSelection.length};
+ document.getElementById('learnLevel').onchange=render;
+ if(isTeacher){
+  document.getElementById('learnClearSelection').onclick=()=>{M.learningQuizSelection=[];render();updateLearnSelection()};
+  document.getElementById('learnCreateQuiz').onclick=composeLearningQuiz;
+ }
+ render();updateLearnSelection();
+}
+async function submitLearningUnit(unitId,allExercises){
+ if(!M.student)return;
+ const questions=allExercises.filter(q=>q.unit_id===unitId);
+ if(!questions.length)return;
+ let correct=0,missing=0;
+ questions.forEach(q=>{
+  const selected=document.querySelector('input[name="learn-'+q.id+'"]:checked');
+  const fb=document.getElementById('learn-feedback-'+q.id);
+  if(!selected){missing++;if(fb)fb.textContent='Choisissez une réponse.';return}
+  const ok=Number(selected.value)===Number(q.answer_index);if(ok)correct++;
+  if(fb)fb.innerHTML=(ok?'<span style="color:var(--good)">Correct.</span> ':'<span style="color:var(--bad)">Incorrect.</span> ')+esc(q.explanation||'');
+ });
+ if(missing)return toast('Répondez à toutes les questions avant de valider.',true);
+ const score=Math.round(correct/questions.length*100);
+ const payload={student_id:M.student.id,unit_id:unitId,attempts:1,best_score:score,last_score:score,status:score>=80?'mastered':'in_progress',last_attempt_at:new Date().toISOString()};
+ const old=await sb.from('learning_progress').select('attempts,best_score').eq('student_id',M.student.id).eq('unit_id',unitId).maybeSingle();
+ payload.attempts=(old.data?.attempts||0)+1;payload.best_score=Math.max(Number(old.data?.best_score||0),score);
+ const {error}=await sb.from('learning_progress').upsert(payload,{onConflict:'student_id,unit_id'});
+ if(error){toast('Score calculé : '+score+' %. Sauvegarde impossible : '+error.message,true);return}
+ toast('Résultat : '+correct+'/'+questions.length+' ('+score+' %). '+(score>=80?'Leçon maîtrisée !':'Continuez vos révisions.'));
+}
+async function composeLearningQuiz(){
+ if(!(M.staff||M.teacher)||!M.learningQuizSelection?.length)return;
+ const classes=M.eclasses||[],terms=M.terms||[];
+ if(!classes.length||!terms.length)return toast('Aucune classe ou période disponible pour créer le quiz.',true);
+ const classId=prompt('Saisissez le numéro de la classe dans la liste :\\n'+classes.map((c,i)=>(i+1)+'. '+c.name).join('\\n'),'1');
+ if(classId===null)return;const cl=classes[Number(classId)-1];if(!cl)return toast('Classe invalide.',true);
+ const termId=prompt('Saisissez le numéro de la période :\\n'+terms.map((t,i)=>(i+1)+'. '+t.name).join('\\n'),'1');
+ if(termId===null)return;const term=terms[Number(termId)-1];if(!term)return toast('Période invalide.',true);
+ const title=prompt('Titre du quiz :','Grammar and Vocabulary — '+new Date().toLocaleDateString('fr-FR'));if(!title?.trim())return;
+ const coefficient=Number(prompt('Coefficient du quiz :','1')||1);if(!Number.isFinite(coefficient)||coefficient<=0)return toast('Coefficient invalide.',true);
+ const {data,error}=await sb.rpc('create_quiz_with_questions_v2',{p_class_id:cl.id,p_term_id:term.id,p_title:title.trim(),p_questions:M.learningQuizSelection.map(q=>({question_text:q.question_text,points:q.points,choices:q.choices})),p_source:'learning_path',p_coefficient:coefficient,p_scheduled_at:null,p_due_at:null});
+ if(error)return toast(error.message,true);
+ M.learningQuizSelection=[];toast('Quiz créé en brouillon avec '+(await sb.from('quiz_questions').select('id',{count:'exact',head:true}).eq('quiz_id',data)).count+' question(s).');
+ go('quizzes');
+}
 
 async function home(){
  if(M.staff||M.teacher){
