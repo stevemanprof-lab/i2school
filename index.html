@@ -1294,14 +1294,14 @@ async function cahier(){
  const canManage=!!(M.staff||M.teacher);
  if(canManage){
   const classes=M.eclasses||[];
-  V().innerHTML='<div class="bar"><h2 style="margin-right:auto">Cahier de textes</h2><button class="p" id="addLesson">+ Cours</button><button id="addHomework">+ Devoir</button></div><div class="card"><div class="two"><div class="field"><label>Classe</label><select id="bookClass">'+classes.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div><div class="field"><label>Filtre</label><select id="bookFilter"><option value="all">Tout</option><option value="lessons">Cours</option><option value="homework">Devoirs</option></select></div></div></div><div id="bookList"></div>';
+  V().innerHTML='<div class="bar"><h2 style="margin-right:auto">Cahier de textes</h2><button id="pasteLesson" title="Copier d’abord une séance">Coller une séance</button><button class="p" id="addLesson">+ Cours</button><button id="addHomework">+ Devoir</button></div><div class="card"><div class="two"><div class="field"><label>Classe</label><select id="bookClass">'+classes.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div><div class="field"><label>Filtre</label><select id="bookFilter"><option value="all">Tout</option><option value="lessons">Cours</option><option value="homework">Devoirs</option></select></div></div></div><div id="bookList"></div>';
   const load=async()=>{
    const cid=bookClass.value;
    const result=await loadCahierData(cid);
    if(result.error)return toast(result.error.message,true);
    renderCahierTimeline(result.lessons,result.homework,true,null,bookClass.options[bookClass.selectedIndex]?.text||'Cahier de textes');
   };
-  bookClass.onchange=load;bookFilter.onchange=load;
+  bookClass.onchange=load;bookFilter.onchange=load;pasteLesson.onclick=()=>pasteCopiedLesson();
   addLesson.onclick=()=>cahierForm('lesson',bookClass.value,load);addHomework.onclick=()=>cahierForm('homework',bookClass.value,load);
   if(!classes.length){V().innerHTML='<div class="card empty">Aucune classe d’anglais disponible.</div>';return}load();
  }else{
@@ -1322,6 +1322,25 @@ async function loadLearnerCahier(childId){
  const result=await loadCahierData(classId);
  if(result.error)return toast(result.error.message,true);
  renderCahierTimeline(result.lessons,result.homework,false,document.getElementById('learnerCahier'),q.data?.classes?.name||'Cahier de textes');
+}
+async function pasteCopiedLesson(){
+ const copied=M.copiedLesson;
+ if(!copied)return toast('Copie d’abord une séance depuis un cahier de textes.',true);
+ const classes=M.eclasses||[];
+ if(!classes.length)return toast('Aucune classe disponible.',true);
+ const selected=bookClass?.value||classes[0].id;
+ const classOptions=classes.map(x=>'<option value="'+x.id+'" '+(x.id===selected?'selected':'')+'>'+esc(x.name)+'</option>').join('');
+ modal('<button class="close" onclick="closeModal()">×</button><h2>Coller une séance</h2><p class="mu">La séance sera copiée avec son titre et son contenu. Tu peux choisir une autre classe et modifier la date.</p><div class="field"><label>Classe de destination</label><select id="pasteClass">'+classOptions+'</select></div><div class="field"><label>Date de la séance</label><input id="pasteDate" type="date" value="'+esc(copied.lesson_date||new Date().toISOString().slice(0,10))+'"></div><div class="field"><label>Titre</label><input id="pasteTitle" value="'+esc(copied.title||'')+'"></div><div class="field"><label>Contenu</label><textarea id="pasteContent">'+esc(copied.content||'')+'</textarea></div><div class="bar"><button onclick="closeModal()">Annuler</button><button class="p" id="confirmPasteLesson">Coller la séance</button></div>');
+ confirmPasteLesson.onclick=async()=>{
+  const classId=pasteClass.value, targetClass=classes.find(x=>x.id===classId), teacherId=M.teacher?.id;
+  if(!pasteDate.value||!pasteTitle.value.trim())return toast('La date et le titre sont obligatoires.',true);
+  if(!teacherId||!M.english?.id)return toast('Profil enseignant ou matière introuvable.',true);
+  confirmPasteLesson.disabled=true;
+  const {error}=await sb.from('lessons').insert({school_id:M.me.school_id,academic_year_id:targetClass?.academic_year_id,class_id:classId,subject_id:M.english.id,teacher_id:teacherId,lesson_date:pasteDate.value,title:pasteTitle.value.trim(),content:pasteContent.value.trim()||null});
+  if(error){confirmPasteLesson.disabled=false;toast(error.message,true);return}
+  readCacheInvalidate(classId);closeModal();toast('Séance copiée dans '+(targetClass?.name||'la classe')+'.');
+  if(bookClass?.value===classId)document.getElementById('bookClass')?.dispatchEvent(new Event('change'));
+ };
 }
 function downloadCahierDocument(lessons,homeworks,classLabel){
  const rows=[];
@@ -1346,10 +1365,17 @@ function renderCahierTimeline(lessons,homeworks,manage=false,target=null,classLa
  const lessonsCount=lessons.length,homeworkCount=homeworks.length;
  const grouped=new Map();
  events.forEach(x=>{const key=x.date||'sans-date';if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(x)});
- const cards=[...grouped.entries()].map(([date,items])=>'<section class="diary-day"><header><b>'+formatDay(date)+'</b><span class="tag">'+items.length+' élément(s)</span></header><div class="diary-day-items">'+items.map(x=>'<article class="diary-entry '+(x.type==='lesson'?'entry-lesson':'entry-homework')+'"><div class="entry-icon">'+(x.type==='lesson'?'📘':'📝')+'</div><div class="entry-main"><div class="meta">'+(x.type==='lesson'?'COURS':'DEVOIR')+(x.teacher?' · '+esc((x.teacher.first_name||'')+' '+(x.teacher.last_name||'')):'')+'</div><h3>'+esc(x.title)+'</h3><p>'+esc(x.body||'Aucun détail renseigné.')+'</p>'+(x.type==='homework'?'<div class="meta">À rendre le '+formatDay(x.date)+'</div>':'')+(manage?'<div class="bar"><button data-del-'+x.type+'="'+x.id+'">Supprimer</button></div>':'')+'</div></article>').join('')+'</div></section>').join('');
+ const cards=[...grouped.entries()].map(([date,items])=>'<section class="diary-day"><header><b>'+formatDay(date)+'</b><span class="tag">'+items.length+' élément(s)</span></header><div class="diary-day-items">'+items.map(x=>'<article class="diary-entry '+(x.type==='lesson'?'entry-lesson':'entry-homework')+'"><div class="entry-icon">'+(x.type==='lesson'?'📘':'📝')+'</div><div class="entry-main"><div class="meta">'+(x.type==='lesson'?'COURS':'DEVOIR')+(x.teacher?' · '+esc((x.teacher.first_name||'')+' '+(x.teacher.last_name||'')):'')+'</div><h3>'+esc(x.title)+'</h3><p>'+esc(x.body||'Aucun détail renseigné.')+'</p>'+(x.type==='homework'?'<div class="meta">À rendre le '+formatDay(x.date)+'</div>':'')+(manage?'<div class="bar">'+(x.type==='lesson'?'<button data-copy-lesson="'+x.id+'">Copier la séance</button>':'')+'<button data-del-'+x.type+'="'+x.id+'">Supprimer</button></div>':'')+'</div></article>').join('')+'</div></section>').join('');
  const html='<div class="grid diary-stats"><div class="card"><div class="k">'+lessonsCount+'</div><div class="mu">Cours consignés</div></div><div class="card"><div class="k">'+homeworkCount+'</div><div class="mu">Devoirs publiés</div></div><div class="card"><div class="k">'+upcoming+'</div><div class="mu">Devoirs à venir</div></div></div><div class="card diary-feed"><div class="bar"><div style="margin-right:auto"><b>Journal de classe</b><div class="mu">Les cours et devoirs sont regroupés par date.</div></div><span class="tag">'+events.length+' élément(s)</span><button class="p" id="downloadCahierBtn">⬇ Télécharger le cahier</button></div>'+(cards||'<div class="empty">Aucun cours ni devoir pour cette sélection.</div>')+'</div>';
  const root=target||V().querySelector('#bookList');if(root){root.innerHTML=html;root.querySelector('#downloadCahierBtn')?.addEventListener('click',()=>downloadCahierDocument(lessons,homeworks,classLabel));}
  if(manage){
+  root?.querySelectorAll('[data-copy-lesson]').forEach(b=>b.onclick=()=>{
+   const lesson=lessons.find(x=>x.id===b.dataset.copyLesson);
+   if(!lesson)return toast('Séance introuvable.',true);
+   M.copiedLesson={lesson_date:lesson.lesson_date,title:lesson.title,content:lesson.content||''};
+   const paste=document.getElementById('pasteLesson');if(paste){paste.disabled=false;paste.textContent='Coller : '+(lesson.title||'séance');}
+   toast('Séance copiée. Choisis la classe de destination puis clique sur « Coller une séance ».');
+  });
   root?.querySelectorAll('[data-del-lesson]').forEach(b=>b.onclick=async()=>{if(!confirm('Supprimer ce cours ?'))return;const {error}=await sb.from('lessons').delete().eq('id',b.dataset.delLesson);if(error)toast(error.message,true);else{readCacheInvalidate(bookClass.value);document.getElementById('bookClass')?.dispatchEvent(new Event('change'))}});
   root?.querySelectorAll('[data-del-homework]').forEach(b=>b.onclick=async()=>{const item=b.closest('.diary-entry');const title=item?.querySelector('h3')?.textContent?.trim()||'ce devoir';if(!confirm('Confirmer la suppression du devoir « '+title+' » ? Un code d’accès administrateur sera exigé.'))return;const adminCode=await requestAdminDeleteCode();if(!adminCode)return toast('Suppression annulée : code non saisi.',true);b.disabled=true;const {error}=await sb.rpc('delete_homework',{p_homework_id:b.dataset.delHomework,p_admin_code:adminCode});if(error){b.disabled=false;toast(error.message,true)}else{readCacheInvalidate(bookClass.value);toast('Devoir supprimé.');document.getElementById('bookClass')?.dispatchEvent(new Event('change'))}});
  }
