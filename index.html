@@ -1365,10 +1365,24 @@ function renderCahierTimeline(lessons,homeworks,manage=false,target=null,classLa
  const lessonsCount=lessons.length,homeworkCount=homeworks.length;
  const grouped=new Map();
  events.forEach(x=>{const key=x.date||'sans-date';if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(x)});
- const cards=[...grouped.entries()].map(([date,items])=>'<section class="diary-day"><header><b>'+formatDay(date)+'</b><span class="tag">'+items.length+' élément(s)</span></header><div class="diary-day-items">'+items.map(x=>'<article class="diary-entry '+(x.type==='lesson'?'entry-lesson':'entry-homework')+'"><div class="entry-icon">'+(x.type==='lesson'?'📘':'📝')+'</div><div class="entry-main"><div class="meta">'+(x.type==='lesson'?'COURS':'DEVOIR')+(x.teacher?' · '+esc((x.teacher.first_name||'')+' '+(x.teacher.last_name||'')):'')+'</div><h3>'+esc(x.title)+'</h3><p>'+esc(x.body||'Aucun détail renseigné.')+'</p>'+(x.type==='homework'?'<div class="meta">À rendre le '+formatDay(x.date)+'</div>':'')+(manage?'<div class="bar">'+(x.type==='lesson'?'<button data-copy-lesson="'+x.id+'">Copier la séance</button>':'')+'<button data-del-'+x.type+'="'+x.id+'">Supprimer</button></div>':'')+'</div></article>').join('')+'</div></section>').join('');
+ const cards=[...grouped.entries()].map(([date,items])=>'<section class="diary-day"><header><b>'+formatDay(date)+'</b><span class="tag">'+items.length+' élément(s)</span></header><div class="diary-day-items">'+items.map(x=>'<article class="diary-entry '+(x.type==='lesson'?'entry-lesson':'entry-homework')+'"><div class="entry-icon">'+(x.type==='lesson'?'📘':'📝')+'</div><div class="entry-main"><div class="meta">'+(x.type==='lesson'?'COURS':'DEVOIR')+(x.teacher?' · '+esc((x.teacher.first_name||'')+' '+(x.teacher.last_name||'')):'')+'</div><h3>'+esc(x.title)+'</h3><p>'+esc(x.body||'Aucun détail renseigné.')+'</p>'+(x.type==='homework'?'<div class="meta">À rendre le '+formatDay(x.date)+'</div>':'')+(manage?'<div class="bar">'+(x.type==='lesson'?'<button data-edit-lesson="'+x.id+'">Modifier</button><button data-copy-lesson="'+x.id+'">Copier la séance</button>':'')+'<button data-del-'+x.type+'="'+x.id+'">Supprimer</button></div>':'')+'</div></article>').join('')+'</div></section>').join('');
  const html='<div class="grid diary-stats"><div class="card"><div class="k">'+lessonsCount+'</div><div class="mu">Cours consignés</div></div><div class="card"><div class="k">'+homeworkCount+'</div><div class="mu">Devoirs publiés</div></div><div class="card"><div class="k">'+upcoming+'</div><div class="mu">Devoirs à venir</div></div></div><div class="card diary-feed"><div class="bar"><div style="margin-right:auto"><b>Journal de classe</b><div class="mu">Les cours et devoirs sont regroupés par date.</div></div><span class="tag">'+events.length+' élément(s)</span><button class="p" id="downloadCahierBtn">⬇ Télécharger le cahier</button></div>'+(cards||'<div class="empty">Aucun cours ni devoir pour cette sélection.</div>')+'</div>';
  const root=target||V().querySelector('#bookList');if(root){root.innerHTML=html;root.querySelector('#downloadCahierBtn')?.addEventListener('click',()=>downloadCahierDocument(lessons,homeworks,classLabel));}
  if(manage){
+  root?.querySelectorAll('[data-edit-lesson]').forEach(b=>b.onclick=()=>{
+   const lesson=lessons.find(x=>x.id===b.dataset.editLesson);
+   if(!lesson)return toast('Séance introuvable.',true);
+   modal('<button class="close" onclick="closeModal()">×</button><h2>Modifier la séance</h2><div class="field"><label>Date du cours *</label><input id="editLessonDate" type="date" value="'+esc(lesson.lesson_date||'')+'"></div><div class="field"><label>Titre *</label><input id="editLessonTitle" value="'+esc(lesson.title||'')+'"></div><div class="field"><label>Résumé / contenu de la séance</label><textarea id="editLessonContent">'+esc(lesson.content||'')+'</textarea></div><div class="bar"><button onclick="closeModal()">Annuler</button><button class="p" id="confirmEditLesson">Enregistrer les modifications</button></div>');
+   confirmEditLesson.onclick=async()=>{
+    if(!editLessonDate.value||!editLessonTitle.value.trim())return toast('La date et le titre sont obligatoires.',true);
+    confirmEditLesson.disabled=true;
+    const {error}=await sb.from('lessons').update({lesson_date:editLessonDate.value,title:editLessonTitle.value.trim(),content:editLessonContent.value.trim()||null}).eq('id',lesson.id);
+    if(error){confirmEditLesson.disabled=false;toast(error.message,true);return}
+    const classId=bookClass?.value;if(classId)readCacheInvalidate(classId);
+    closeModal();toast('Séance mise à jour.');
+    document.getElementById('bookClass')?.dispatchEvent(new Event('change'));
+   };
+  });
   root?.querySelectorAll('[data-copy-lesson]').forEach(b=>b.onclick=()=>{
    const lesson=lessons.find(x=>x.id===b.dataset.copyLesson);
    if(!lesson)return toast('Séance introuvable.',true);
