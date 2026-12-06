@@ -345,7 +345,7 @@ async function composeLearningQuiz(){
 
 async function home(){
  if(M.staff||M.teacher){
-  const yearId=M.eclasses?.[0]?.academic_year_id;
+  const yearId=M.terms?.find(x=>x.id===M.term)?.academic_year_id||M.eclasses?.[0]?.academic_year_id;
   const [st,ev,rc,msg]=await Promise.all([
    yearId?sb.from('enrollments').select('student_id',{count:'exact',head:true}).eq('academic_year_id',yearId).is('withdrawn_at',null):Promise.resolve({count:0}),
    sb.from('assessments').select('*',{count:'exact',head:true}).eq('subject_id',M.english?.id),
