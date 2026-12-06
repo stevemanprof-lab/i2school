@@ -57,6 +57,8 @@ main{max-width:1180px;margin:auto;padding:20px}.grid{display:grid;grid-template-
 .learn-teacher{border-style:dashed}
 @media(max-width:600px){.grammar-space,.vocabulary-space{padding:18px;border-radius:17px}.learn-mascot{width:70px;height:70px;flex-basis:70px;border-radius:22px;font-size:23px}.learn-stats div{min-width:85px;margin-right:10px;padding-right:10px}.learn-unit-body{padding:0 12px 14px}.learn-unit summary{padding:12px;gap:9px}.learn-unit-icon{width:36px;height:36px;flex-basis:36px}.learn-unit-count{font-size:0}.learn-unit-count strong{font-size:15px}.learn-intro{display:grid;gap:3px}}
 
+
+.msg-layout{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:14px;align-items:start}.msg-sidebar,.msg-thread{min-width:0}.conversation{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:11px;margin:7px 0;color:inherit}.conversation.selected{border-color:var(--ac);background:#f1f8f4}.conversation-top{display:flex;justify-content:space-between;gap:8px}.conversation-top small,.conversation-preview{color:var(--mu);font-size:12px}.conversation-subject,.conversation-preview{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px}.unread-count{margin-top:6px}.msg-filters{display:flex;gap:7px;margin-bottom:10px}.thread-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--bd);padding-bottom:12px}.thread-head h3{margin:0 0 4px}.thread-messages{max-height:65vh;overflow:auto;padding:10px 2px}.bubble{max-width:88%;margin:10px 0;padding:12px;border:1px solid var(--bd);border-radius:12px;background:#f7f9f8}.bubble.mine{margin-left:auto;background:#eaf5ef;border-color:#c9e2d3}.bubble-meta{font-size:11px;color:var(--mu);margin-bottom:6px}.bubble p{white-space:pre-wrap;margin:7px 0}.bubble-actions{display:flex;gap:7px;flex-wrap:wrap}.diary-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.diary-feed{padding:18px}.diary-day{margin:14px 0 20px}.diary-day>header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--bd);padding:0 0 8px;margin-bottom:10px}.diary-day-items{display:grid;gap:9px}.diary-entry{display:flex;gap:12px;padding:14px;border:1px solid var(--bd);border-radius:12px;background:var(--card)}.entry-lesson{border-left:4px solid var(--ac)}.entry-homework{border-left:4px solid var(--yl)}.entry-icon{font-size:22px;flex:0 0 30px}.entry-main{min-width:0;flex:1}.entry-main h3{margin:4px 0;font-size:16px}.entry-main p{white-space:pre-wrap;margin:6px 0 10px}.entry-main .bar{margin-top:8px}.empty{padding:18px;text-align:center;color:var(--mu)}@media(max-width:760px){.msg-layout{grid-template-columns:1fr}.thread-messages{max-height:55vh}.diary-stats{grid-template-columns:1fr 1fr}.bubble{max-width:96%}.diary-entry{padding:11px}}
 </style>
 </head>
 <body><div id="app"></div><div id="toastRoot" hidden></div><div id="modalRoot" class="modal"><div class="card" id="modalBody"></div></div>
@@ -343,19 +345,21 @@ async function composeLearningQuiz(){
 
 async function home(){
  if(M.staff||M.teacher){
+  const yearId=M.eclasses?.[0]?.academic_year_id;
   const [st,ev,rc,msg]=await Promise.all([
-   sb.from('students').select('*',{count:'exact',head:true}),
+   yearId?sb.from('enrollments').select('student_id',{count:'exact',head:true}).eq('academic_year_id',yearId).is('withdrawn_at',null):Promise.resolve({count:0}),
    sb.from('assessments').select('*',{count:'exact',head:true}).eq('subject_id',M.english?.id),
-   sb.from('report_cards').select('status').eq('academic_year_id',M.eclasses[0]?.academic_year_id),
-   sb.from('messages').select('id',{count:'exact',head:true}).eq('recipient_profile_id',M.me.id).is('read_at',null)
+   sb.from('report_cards').select('status').eq('academic_year_id',yearId),
+   sb.from('messages').select('id',{count:'exact',head:true}).eq('recipient_profile_id',M.me.id).is('read_at',null).is('recipient_deleted_at',null)
   ]);
   const by={};(rc.data||[]).forEach(x=>by[x.status]=(by[x.status]||0)+1);
-  V().innerHTML='<div class="card hero"><h2 style="margin:0 0 6px">Espace Anglais</h2><div class="mu">Gestion des classes, notes, bulletins et échanges autour de l’anglais.</div></div><div class="grid"><div class="card"><div class="k">'+(M.eclasses?.length||0)+'</div><div class="mu">Classes d’anglais</div></div><div class="card"><div class="k">'+(st.count||0)+'</div><div class="mu">Élèves de l’établissement</div></div><div class="card"><div class="k">'+(ev.count||0)+'</div><div class="mu">Évaluations d’anglais</div></div><div class="card"><div class="k">'+(msg.count||0)+'</div><div class="mu">Messages non lus</div></div></div><div class="card"><b>Bulletins</b><div class="bar" style="margin-top:8px">'+Object.keys(ST).map(s=>'<span class="tag">'+ST[s]+' : '+(by[s]||0)+'</span>').join('')+'</div></div><div class="card"><b>Mode actuel</b><p class="mu">La plateforme conserve l’architecture complète de l’établissement, mais l’espace utilisateur est volontairement limité à la matière <b>Anglais</b>.</p></div>';
+  V().innerHTML='<div class="card hero"><h2 style="margin:0 0 6px">Espace Anglais</h2><div class="mu">Gestion des classes, notes, bulletins et échanges autour de l’anglais.</div></div><div class="grid"><div class="card"><div class="k">'+(M.eclasses?.length||0)+'</div><div class="mu">Classes d’anglais</div></div><div class="card"><div class="k">'+(st.count||0)+'</div><div class="mu">Élèves actifs (année en cours)</div></div><div class="card"><div class="k">'+(ev.count||0)+'</div><div class="mu">Évaluations d’anglais</div></div><div class="card"><div class="k">'+(msg.count||0)+'</div><div class="mu">Messages non lus</div></div></div><div class="card"><b>Bulletins</b><div class="bar" style="margin-top:8px">'+Object.keys(ST).map(s=>'<span class="tag">'+ST[s]+' : '+(by[s]||0)+'</span>').join('')+'</div></div><div class="card"><b>Mode actuel</b><p class="mu">La plateforme conserve l’architecture complète de l’établissement, mais l’espace utilisateur est volontairement limité à la matière <b>Anglais</b>.</p></div>';
  }else{
   if(M.student){const q=await sb.from('enrollments').select('class_id,classes(name,levels(name))').eq('student_id',M.student.id).is('withdrawn_at',null).order('enrolled_at',{ascending:false}).limit(1).maybeSingle();const c=q.data?.classes;V().innerHTML='<div class="card hero"><h2 style="margin:0">Espace Anglais</h2><p class="mu">Bonjour '+esc(M.student.first_name)+'. Voici votre suivi en anglais.</p></div><div class="card"><b>Classe</b><p>'+esc(c?.name||'')+' · '+esc(c?.levels?.name||'')+'</p></div>'}
   else{const q=await sb.from('parent_student').select('student_id,students(id,first_name,last_name)').eq('parent_id',M.parent.id);M.children=(q.data||[]).map(x=>x.students);V().innerHTML='<div class="card hero"><h2 style="margin:0">Espace Parent</h2><p class="mu">Suivi des élèves rattachés à votre compte — matière : anglais.</p></div><div class="card">'+(M.children||[]).map(x=>'<span class="tag" style="margin:4px">'+esc(x.first_name)+' '+esc(x.last_name)+'</span>').join('')+'</div>'}
  }
 }
+
 
 async function editStudentName(studentId,currentFirst,currentLast,refresh){
  const first=prompt('Corriger le prénom de l’élève :',currentFirst||'');
@@ -1207,33 +1211,56 @@ function announcementForm(){
 }
 
 async function inbox(){
- const {data,error}=await sb.from('messages').select('id,sender_profile_id,recipient_profile_id,student_id,subject,body,read_at,created_at,sender:profiles!messages_sender_profile_id_fkey(first_name,last_name,role)').or('sender_profile_id.eq.'+M.me.id+',recipient_profile_id.eq.'+M.me.id).order('created_at',{ascending:false}).limit(100);
+ const [{data,error},recipientResult]=await Promise.all([
+  sb.from('messages').select('id,sender_profile_id,recipient_profile_id,student_id,subject,body,read_at,created_at,sender_deleted_at,recipient_deleted_at,sender:profiles!messages_sender_profile_id_fkey(first_name,last_name,role)').or('sender_profile_id.eq.'+M.me.id+',recipient_profile_id.eq.'+M.me.id).order('created_at',{ascending:true}).limit(300),
+  sb.rpc('get_my_message_recipients')
+ ]);
  if(error)return toast(error.message,true);
- const messages=data||[];
- V().innerHTML='<div class="bar"><h2 style="margin-right:auto">Messages</h2><button class="p" id="newMsg">+ Nouveau message</button></div><div class="card"><div class="field"><label>Rechercher dans les messages</label><input id="msgSearch" placeholder="Nom, objet ou contenu…"></div><div class="bar"><button id="filterAll" class="b">Tous</button><button id="filterUnread">Non lus</button><button id="filterReceived">Reçus</button><button id="filterSent">Envoyés</button></div></div><div id="messageList"></div>';
- let filter='all';
- const render=()=>{
-  const term=(document.getElementById('msgSearch')?.value||'').toLocaleLowerCase('fr');
-  const shown=messages.filter(x=>{
-   const received=x.recipient_profile_id===M.me.id;
-   const hay=[x.sender?.first_name,x.sender?.last_name,x.subject,x.body].join(' ').toLocaleLowerCase('fr');
-   return (filter==='all'||(filter==='unread'&&received&&!x.read_at)||(filter==='received'&&received)||(filter==='sent'&&!received))&&hay.includes(term);
-  });
-  document.getElementById('messageList').innerHTML=shown.map(x=>{
-   const received=x.recipient_profile_id===M.me.id;
-   const target=received?x.sender_profile_id:x.recipient_profile_id;
-   const targetSubject=/^re\s*:/i.test(x.subject||'')?(x.subject||''):'Re : '+(x.subject||'(sans objet)');
-   return '<div class="msg '+(received&&!x.read_at?'unread':'')+'"><div class="meta">'+(received?'Reçu de : ':'Envoyé à : ')+esc(x.sender?.first_name||'')+' '+esc(x.sender?.last_name||'')+' · '+new Date(x.created_at).toLocaleString('fr-FR')+'</div><b>'+esc(x.subject)+'</b><p style="white-space:pre-wrap">'+esc(x.body)+'</p><div class="bar"><button class="p" data-reply="'+esc(target)+'" data-subject="'+esc(targetSubject)+'">↩ Répondre</button>'+(received&&!x.read_at?'<button data-read="'+x.id+'">Marquer comme lu</button>':'')+'<button data-delete-msg="'+x.id+'">Supprimer pour moi</button></div></div>'
-  }).join('')||(messages.length?'<div class="card empty">Aucun message ne correspond à votre recherche.</div>':'<div class="card empty">Aucun message.</div>');
-  document.querySelectorAll('[data-reply]').forEach(b=>b.onclick=()=>messageForm(b.dataset.reply,b.dataset.subject));
-  document.querySelectorAll('[data-read]').forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc('mark_message_read',{p_message_id:b.dataset.read});if(error)toast(error.message,true);else inbox()});
-  document.querySelectorAll('[data-delete-msg]').forEach(b=>b.onclick=async()=>{if(!confirm('Supprimer ce message pour vous ?'))return;const {error}=await sb.rpc('delete_my_message',{p_message_id:b.dataset.deleteMsg});if(error)toast(error.message,true);else{toast('Message supprimé pour vous.');inbox()}});
+ const messages=(data||[]).filter(x=>x.sender_profile_id===M.me.id?!x.sender_deleted_at:!x.recipient_deleted_at);
+ const recipients=recipientResult.data||[];
+ const recipientMap=new Map(recipients.map(x=>[x.profile_id,x]));
+ const conversations=new Map();
+ messages.forEach(x=>{
+  const other=x.sender_profile_id===M.me.id?x.recipient_profile_id:x.sender_profile_id;
+  if(!conversations.has(other))conversations.set(other,[]);
+  conversations.get(other).push(x);
+ });
+ const threads=[...conversations.entries()].map(([id,items])=>{
+  const last=items[items.length-1], incoming=items.filter(x=>x.recipient_profile_id===M.me.id);
+  const person=recipientMap.get(id)||{};
+  const name=id===last.sender_profile_id?((last.sender?.first_name||'')+' '+(last.sender?.last_name||'')):((person.first_name||'')+' '+(person.last_name||''));
+  return {id,items,last,name:name.trim()||'Correspondant',unread:incoming.filter(x=>!x.read_at).length};
+ }).sort((a,b)=>String(b.last.created_at).localeCompare(String(a.last.created_at)));
+ V().innerHTML='<div class="bar"><div style="margin-right:auto"><h2 style="margin:0">Messagerie</h2><div class="mu">Vos échanges, regroupés par correspondant</div></div><button class="p" id="newMsg">+ Nouveau message</button></div><div class="msg-layout"><section class="card msg-sidebar"><div class="field"><label>Rechercher une conversation</label><input id="msgSearch" placeholder="Nom, objet, message…"></div><div class="msg-filters"><button id="filterAll" class="b">Toutes</button><button id="filterUnread">Non lues</button></div><div id="conversationList"></div></section><section class="card msg-thread" id="threadPanel"><div class="empty">Sélectionnez une conversation ou démarrez un nouvel échange.</div></section></div>';
+ let filter='all',selected=null;
+ const drawList=()=>{
+  const term=(msgSearch.value||'').toLocaleLowerCase('fr');
+  const visible=threads.filter(t=>(filter==='all'||t.unread>0)&&[t.name,...t.items.map(x=>x.subject+' '+x.body)].join(' ').toLocaleLowerCase('fr').includes(term));
+  conversationList.innerHTML=visible.map(t=>'<button class="conversation '+(selected===t.id?'selected':'')+'" data-thread="'+esc(t.id)+'"><span class="conversation-top"><b>'+esc(t.name)+'</b><small>'+new Date(t.last.created_at).toLocaleDateString('fr-FR')+'</small></span><span class="conversation-subject">'+esc(t.last.subject||'(sans objet)')+'</span><span class="conversation-preview">'+esc((t.last.body||'').slice(0,90))+'</span>'+(t.unread?'<span class="tag unread-count">'+t.unread+' non lu(s)</span>':'')+'</button>').join('')||(visible.length===0?'<div class="empty">Aucune conversation.</div>':'');
+  conversationList.querySelectorAll('[data-thread]').forEach(b=>b.onclick=()=>openThread(b.dataset.thread));
  };
- document.getElementById('msgSearch').oninput=render;
- [['filterAll','all'],['filterUnread','unread'],['filterReceived','received'],['filterSent','sent']].forEach(([id,value])=>document.getElementById(id).onclick=()=>{filter=value;document.querySelectorAll('#filterAll,#filterUnread,#filterReceived,#filterSent').forEach(b=>b.classList.toggle('b',b.id===id));render()});
- document.getElementById('newMsg').onclick=()=>messageForm();
- render();
+ const openThread=async id=>{
+  selected=id;const t=threads.find(x=>x.id===id);if(!t)return;
+  const panel=document.getElementById('threadPanel');
+  panel.innerHTML='<div class="thread-head"><div><h3>'+esc(t.name)+'</h3><div class="mu">'+t.items.length+' message(s)</div></div><button id="threadReply" class="p">Répondre</button></div><div class="thread-messages">'+t.items.map(x=>{
+   const mine=x.sender_profile_id===M.me.id;
+   return '<article class="bubble '+(mine?'mine':'')+'"><div class="bubble-meta">'+(mine?'Vous':'Correspondant')+' · '+new Date(x.created_at).toLocaleString('fr-FR')+'</div><b>'+esc(x.subject||'(sans objet)')+'</b><p>'+esc(x.body||'')+'</p><div class="bubble-actions">'+(!mine&&!x.read_at?'<button data-thread-read="'+x.id+'">Marquer comme lu</button>':'')+'<button data-thread-delete="'+x.id+'">Supprimer pour moi</button></div></article>';
+  }).join('')+'</div>';
+  panel.querySelector('#threadReply').onclick=()=>messageForm(id,t.items[t.items.length-1].subject?.match(/^re\s*:/i)?t.items[t.items.length-1].subject:'Re : '+(t.items[t.items.length-1].subject||''));
+  panel.querySelectorAll('[data-thread-read]').forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc('mark_message_read',{p_message_id:b.dataset.threadRead});if(error)toast(error.message,true);else inbox()});
+  panel.querySelectorAll('[data-thread-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Supprimer ce message pour vous ?'))return;const {error}=await sb.rpc('delete_my_message',{p_message_id:b.dataset.threadDelete});if(error)toast(error.message,true);else{toast('Message supprimé pour vous.');inbox()}});
+  panel.querySelector('.thread-messages').scrollTop=panel.querySelector('.thread-messages').scrollHeight;
+  drawList();
+ };
+ msgSearch.oninput=drawList;
+ filterAll.onclick=()=>{filter='all';filterAll.classList.add('b');filterUnread.classList.remove('b');drawList()};
+ filterUnread.onclick=()=>{filter='unread';filterUnread.classList.add('b');filterAll.classList.remove('b');drawList()};
+ newMsg.onclick=()=>messageForm();
+ drawList();
+ if(threads.length)openThread(threads[0].id);
 }
+
+
 async function messageForm(preselectedRecipient=null,replySubject=''){
  let recipients=[];
  const {data,error}=await sb.rpc('get_my_message_recipients');
@@ -1302,15 +1329,21 @@ function renderCahierTimeline(lessons,homeworks,manage=false,target=null){
  if(filter!=='homework')lessons.forEach(x=>events.push({date:x.lesson_date,type:'lesson',id:x.id,title:x.title,body:x.content,teacher:x.teachers}));
  if(filter!=='lessons')homeworks.forEach(x=>events.push({date:x.due_date,type:'homework',id:x.id,title:x.title,body:x.description,teacher:x.teachers}));
  events.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
- const latest=events[0];
- const html='<div class="card hero"><div style="font-size:12px;opacity:.85">CAHIER DE TEXTES · '+(latest?'DERNIÈRE ACTUALITÉ':'SUIVI DE LA CLASSE')+'</div><h2 style="margin:4px 0">'+(latest?esc(latest.title):'Aucune entrée')+'</h2><div class="mu">'+(latest?formatDay(latest.date):'')+'</div></div>'+
- '<div class="card"><div class="bar"><b>Chronologie</b><span class="tag">'+events.length+' entrée(s)</span></div>'+events.map((x,i)=>'<div class="msg '+(i===0?'unread':'')+'" style="border-left:4px solid '+(x.type==='lesson'?'var(--ac)':'var(--yl)')+'"><div class="meta">'+formatDay(x.date)+' · '+(x.type==='lesson'?'COURS':'DEVOIR')+'</div><b>'+esc(x.title)+'</b><p style="white-space:pre-wrap;margin:6px 0">'+esc(x.body||'')+'</p>'+(x.teacher?'<div class="meta">Enseignant : '+esc((x.teacher.first_name||'')+' '+(x.teacher.last_name||''))+'</div>':'')+(manage?'<div class="bar" style="margin-top:8px">'+(x.type==='lesson'?'<button data-del-lesson="'+x.id+'">Supprimer</button>':'<button data-del-homework="'+x.id+'">Supprimer</button>')+'</div>':'')+'</div>').join('')+(events.length?'':'<div class="empty">Aucun cours ou devoir enregistré.</div>')+'</div>';
- if(target)target.innerHTML=html;else V().querySelector('#bookList').innerHTML=html;
+ const today=new Date().toISOString().slice(0,10);
+ const upcoming=events.filter(x=>x.type==='homework'&&x.date>=today).length;
+ const lessonsCount=lessons.length,homeworkCount=homeworks.length;
+ const grouped=new Map();
+ events.forEach(x=>{const key=x.date||'sans-date';if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(x)});
+ const cards=[...grouped.entries()].map(([date,items])=>'<section class="diary-day"><header><b>'+formatDay(date)+'</b><span class="tag">'+items.length+' élément(s)</span></header><div class="diary-day-items">'+items.map(x=>'<article class="diary-entry '+(x.type==='lesson'?'entry-lesson':'entry-homework')+'"><div class="entry-icon">'+(x.type==='lesson'?'📘':'📝')+'</div><div class="entry-main"><div class="meta">'+(x.type==='lesson'?'COURS':'DEVOIR')+(x.teacher?' · '+esc((x.teacher.first_name||'')+' '+(x.teacher.last_name||'')):'')+'</div><h3>'+esc(x.title)+'</h3><p>'+esc(x.body||'Aucun détail renseigné.')+'</p>'+(x.type==='homework'?'<div class="meta">À rendre le '+formatDay(x.date)+'</div>':'')+(manage?'<div class="bar"><button data-del-'+x.type+'="'+x.id+'">Supprimer</button></div>':'')+'</div></article>').join('')+'</div></section>').join('');
+ const html='<div class="grid diary-stats"><div class="card"><div class="k">'+lessonsCount+'</div><div class="mu">Cours consignés</div></div><div class="card"><div class="k">'+homeworkCount+'</div><div class="mu">Devoirs publiés</div></div><div class="card"><div class="k">'+upcoming+'</div><div class="mu">Devoirs à venir</div></div></div><div class="card diary-feed"><div class="bar"><div style="margin-right:auto"><b>Journal de classe</b><div class="mu">Les cours et devoirs sont regroupés par date.</div></div><span class="tag">'+events.length+' élément(s)</span></div>'+(cards||'<div class="empty">Aucun cours ni devoir pour cette sélection.</div>')+'</div>';
+ const root=target||V().querySelector('#bookList');if(root)root.innerHTML=html;
  if(manage){
-  V().querySelectorAll('[data-del-lesson]').forEach(b=>b.onclick=async()=>{if(!confirm('Supprimer ce cours ?'))return;const {error}=await sb.from('lessons').delete().eq('id',b.dataset.delLesson);if(error)toast(error.message,true);else{readCacheInvalidate(bookClass.value);document.getElementById('bookClass')?.dispatchEvent(new Event('change'))}});
-  V().querySelectorAll('[data-del-homework]').forEach(b=>b.onclick=async()=>{const item=b.closest('.msg');const title=item?.querySelector('b')?.textContent?.trim()||'ce devoir';if(!confirm('Confirmer la suppression du devoir « '+title+' » ? Un code d’accès administrateur sera exigé.'))return;const adminCode=await requestAdminDeleteCode();if(!adminCode)return toast('Suppression annulée : code non saisi.',true);b.disabled=true;const {error}=await sb.rpc('delete_homework',{p_homework_id:b.dataset.delHomework,p_admin_code:adminCode});if(error){b.disabled=false;toast(error.message,true)}else{readCacheInvalidate(bookClass.value);toast('Devoir supprimé.');document.getElementById('bookClass')?.dispatchEvent(new Event('change'))}});
+  root?.querySelectorAll('[data-del-lesson]').forEach(b=>b.onclick=async()=>{if(!confirm('Supprimer ce cours ?'))return;const {error}=await sb.from('lessons').delete().eq('id',b.dataset.delLesson);if(error)toast(error.message,true);else{readCacheInvalidate(bookClass.value);document.getElementById('bookClass')?.dispatchEvent(new Event('change'))}});
+  root?.querySelectorAll('[data-del-homework]').forEach(b=>b.onclick=async()=>{const item=b.closest('.diary-entry');const title=item?.querySelector('h3')?.textContent?.trim()||'ce devoir';if(!confirm('Confirmer la suppression du devoir « '+title+' » ? Un code d’accès administrateur sera exigé.'))return;const adminCode=await requestAdminDeleteCode();if(!adminCode)return toast('Suppression annulée : code non saisi.',true);b.disabled=true;const {error}=await sb.rpc('delete_homework',{p_homework_id:b.dataset.delHomework,p_admin_code:adminCode});if(error){b.disabled=false;toast(error.message,true)}else{readCacheInvalidate(bookClass.value);toast('Devoir supprimé.');document.getElementById('bookClass')?.dispatchEvent(new Event('change'))}});
  }
 }
+
+
 async function cahierForm(kind,classId,refresh){
  const title=kind==='lesson'?'Ajouter un cours':'Ajouter un devoir';
  const html=kind==='lesson'?'<div class="field"><label>Date du cours *</label><input id="cfDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"></div><div class="field"><label>Titre *</label><input id="cfTitle" placeholder="Ex. Present Simple"></div><div class="field"><label>Contenu</label><textarea id="cfContent" placeholder="Résumé du cours, activités, travail réalisé..."></textarea></div>':'<div class="field"><label>Date limite *</label><input id="cfDate" type="date"></div><div class="field"><label>Titre *</label><input id="cfTitle" placeholder="Ex. Exercise on the Present Simple"></div><div class="field"><label>Consignes</label><textarea id="cfContent" placeholder="Travail à faire..."></textarea></div>';
