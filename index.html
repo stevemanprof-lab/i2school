@@ -375,6 +375,42 @@ async function editStudentName(studentId,currentFirst,currentLast,refresh){
  await refresh();
 }
 
+function credentialControlsHtml(){
+ if(M.me?.role!=='admin')return '';
+ const classes=M.eclasses||[];
+ return '<div class="card"><h3 style="margin-top:0">Générer des codes d’accès temporaires</h3><p class="mu">Choisissez une classe pour renouveler les accès de tous ses élèves actifs, ou sélectionnez un seul élève. Chaque génération remplace le mot de passe actuel et impose un changement à la prochaine connexion.</p><div class="two"><div><div class="field"><label>Classe</label><select id="credentialClass">'+opts(classes,'id',x=>x.name,M.cls)+'</select></div><button class="p" id="generateClassCodes" '+(classes.length?'':'disabled')+'>Générer pour toute la classe</button></div><div><div class="field"><label>Élève de cette classe</label><select id="credentialStudent" disabled><option value="">Chargement des élèves…</option></select></div><button class="b" id="generateStudentCode" disabled>Générer pour cet élève</button></div></div><p class="mu" id="credentialHint" style="margin-bottom:0">Les codes seront affichés une seule fois. Copiez ou imprimez la liste immédiatement.</p></div>';
+}
+async function loadCredentialRoster(){
+ const classId=document.getElementById('credentialClass')?.value;
+ const select=document.getElementById('credentialStudent'),button=document.getElementById('generateStudentCode'),hint=document.getElementById('credentialHint');
+ if(!select||!classId)return;
+ select.disabled=true;button.disabled=true;select.innerHTML='<option value="">Chargement…</option>';
+ const {data,error}=await sb.rpc('get_managed_class_roster',{p_class_id:classId});
+ if(error){select.innerHTML='<option value="">Liste indisponible</option>';hint.textContent='Impossible de charger les élèves : '+error.message;return}
+ const rows=data||[];
+ select.innerHTML=rows.length?'<option value="">Sélectionner un élève</option>'+rows.map(x=>'<option value="'+esc(x.student_id)+'">'+esc(x.last_name+' '+x.first_name)+' — '+esc(x.student_number||'sans matricule')+'</option>').join(''):'<option value="">Aucun élève actif</option>';
+ select.disabled=!rows.length;button.disabled=true;
+ select.onchange=()=>{button.disabled=!select.value};
+ hint.textContent=rows.length+' élève(s) actif(s) dans cette classe.';
+}
+async function generateTemporaryCredentials(target){
+ const classId=target.class_id||null,studentId=target.student_id||null;
+ const className=(M.eclasses||[]).find(x=>x.id===classId)?.name||'la classe sélectionnée';
+ const promptText=classId?'Réinitialiser les codes des élèves actifs de '+className+' ? Tous leurs mots de passe actuels seront remplacés.':'Réinitialiser le mot de passe de cet élève ? Son mot de passe actuel ne fonctionnera plus.';
+ if(!confirm(promptText))return;
+ const button=document.getElementById(classId?'generateClassCodes':'generateStudentCode');
+ if(button)button.disabled=true;
+ const {data,error}=await sb.functions.invoke('admin-generate-temp-credentials',{body:classId?{class_id:classId}:{student_id:studentId}});
+ if(button)button.disabled=false;
+ if(error){toast(data?.error||error.message||'Génération impossible.',true);return}
+ if(!data?.credentials?.length){toast(data?.error||'Aucun code n’a été généré.',true);return}
+ const rows=data.credentials;
+ modal('<button class="close" id="closeCredentials">×</button><h2>Codes temporaires générés</h2><p class="mu">'+(data.class_name?'Classe : '+esc(data.class_name)+' · ':'')+esc(data.generated_count)+' compte(s) mis à jour. '+(data.failed_count?'Échecs : '+esc(data.failed_count)+'.':'')+'</p><p><b>Important :</b> ces mots de passe ne seront plus récupérables après fermeture de cette fenêtre.</p><div class="sc" style="max-height:48vh"><table><tr><th>Élève</th><th>Identifiant</th><th>Mot de passe temporaire</th></tr>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td><code>'+esc(x.login_identifier)+'</code></td><td><code style="overflow-wrap:anywhere">'+esc(x.temporary_password)+'</code></td></tr>').join('')+'</table></div>'+(data.failures?.length?'<div class="msg"><b>Comptes non traités</b><ul>'+data.failures.map(x=>'<li>'+esc(x.name)+' : '+esc(x.error)+'</li>').join('')+'</ul></div>':'')+'<div class="bar" style="margin-top:14px"><button id="copyCredentials">Copier la liste</button><button id="downloadCredentials">Télécharger CSV</button><button class="p" id="closeCredentialsDone">Fermer</button></div><p class="mu">Après fermeture, les mots de passe temporaires ne pourront pas être affichés à nouveau. Une nouvelle génération sera nécessaire.</p>');
+ document.getElementById('closeCredentials').onclick=closeModal;
+ document.getElementById('closeCredentialsDone').onclick=()=>{closeModal();if(classId)loadCredentialRoster()};
+ document.getElementById('copyCredentials').onclick=async()=>{try{await navigator.clipboard.writeText('Élève\tMatricule\tIdentifiant\tMot de passe temporaire\n'+rows.map(x=>[x.name,x.student_number,x.login_identifier,x.temporary_password].join('\t')).join('\n'));toast('Liste copiée. Conservez-la en lieu sûr.')}catch(_){toast('Copie automatique indisponible. Sélectionnez le tableau.',true)}};
+ document.getElementById('downloadCredentials').onclick=()=>{const csv=[['Élève','Matricule','Identifiant','Mot de passe temporaire'],...rows.map(x=>[x.name,x.student_number,x.login_identifier,x.temporary_password])].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='codes-temporaires-i2school.csv';a.click();URL.revokeObjectURL(url)};
+}
 async function access(){
  if(!M.staff){V().innerHTML='<div class="card">Accès réservé à l’administration.</div>';return}
  const [st,pa]=await Promise.all([
@@ -383,7 +419,9 @@ async function access(){
  ]);
  if(st.error||pa.error){V().innerHTML='<div class="card">'+esc(st.error?.message||pa.error?.message||'Erreur de chargement')+'</div>';return}
  const students=st.data||[], parents=pa.data||[];
- V().innerHTML='<div class="card hero"><h2 style="margin:0 0 6px">Accès utilisateurs</h2><div class="mu">Pour un élève, une adresse technique @eleves.i2school.local crée un accès sans e-mail de confirmation. Un mot de passe provisoire est affiché une seule fois. Les autres comptes continuent à recevoir une invitation par e-mail.</div></div>'+
+ V().innerHTML='<div class="card hero"><h2 style="margin:0 0 6px">Accès utilisateurs</h2><div class="mu">Gestion des comptes élèves et parents. Les mots de passe temporaires ne sont visibles qu’au moment de leur génération.</div></div>'+
+  credentialControlsHtml()+
+  '<div class="card sc"><div class="bar"><b>Élèves</b><span class="tag">'+students.length+' élèves</span></div>'+
  '<div class="card sc"><div class="bar"><b>Élèves</b><span class="tag">'+students.length+' élèves</span></div>'+
  '<table><tr><th>Élève</th><th>Matricule</th><th>E-mail</th><th>Accès</th><th></th></tr>'+
  students.map(x=>'<tr><td><b>'+esc(x.last_name)+' '+esc(x.first_name)+'</b></td><td>'+esc(x.student_number||'—')+'</td><td>'+esc(x.email||'—')+'</td><td><span class="tag">'+(x.profile_id?'Accès créé':'Pas encore d’accès')+'</span></td><td><button data-edit-student="'+x.id+'" data-first="'+esc(x.first_name||'')+'" data-last="'+esc(x.last_name||'')+'">✎ Modifier le nom</button> '+(x.profile_id?'<span class="mu">Déjà activé</span>':'<button data-grant="student" data-id="'+x.id+'">Donner un accès</button>')+'</td></tr>').join('')+
@@ -394,6 +432,12 @@ async function access(){
  '</table></div>';
  V().querySelectorAll('[data-grant]').forEach(b=>b.onclick=()=>grantAccess(b.dataset.grant,b.dataset.id));
  V().querySelectorAll('[data-edit-student]').forEach(b=>b.onclick=()=>editStudentName(b.dataset.editStudent,b.dataset.first,b.dataset.last,()=>access()));
+ if(M.me?.role==='admin'&&(M.eclasses||[]).length){
+  document.getElementById('credentialClass').onchange=loadCredentialRoster;
+  document.getElementById('generateClassCodes').onclick=()=>generateTemporaryCredentials({class_id:document.getElementById('credentialClass').value});
+  document.getElementById('generateStudentCode').onclick=()=>generateTemporaryCredentials({student_id:document.getElementById('credentialStudent').value});
+  await loadCredentialRoster();
+ }
 }
 async function grantAccess(kind,id){
  const label=kind==='student'?'élève':'parent';
