@@ -717,17 +717,23 @@ async function printSchoolReport(classId,termId){
  const term=termResult.data,te=termResult.error;
  const roster=rosterResult.data,re=rosterResult.error;
  if(oe||ae||te||re){toast((oe||ae||te||re).message,true);return}
- const rosterStudents=(roster||[]).map(x=>x.students).filter(Boolean);
- const rosterById=new Map(rosterStudents.map(st=>[st.id,st]));
- const officialById=new Map((official||[]).filter(o=>o.student_id).map(o=>[o.student_id,o]));
- const officialLines=(official||[]).map(o=>{
-  const st=rosterById.get(o.student_id);
-  return {no:o.roll_no,mat:o.school_matricule||st?.student_number||'',name:String(o.full_name||'').trim()||((st?.last_name||'')+' '+(st?.first_name||'')).trim(),sid:o.student_id};
+ // La liste active des inscriptions est la référence : les anciennes lignes du registre
+ // officiel ne doivent pas faire réapparaître les élèves retirés de la classe.
+ const rosterStudents=[...new Map((roster||[]).map(x=>x.students).filter(Boolean).map(st=>[st.id,st])).values()];
+ const activeIds=new Set(rosterStudents.map(st=>st.id));
+ const activeOfficial=(official||[]).filter(o=>o.student_id&&activeIds.has(o.student_id)).sort((a,b)=>(Number(a.roll_no)||999999)-(Number(b.roll_no)||999999));
+ const officialById=new Map();
+ activeOfficial.forEach(o=>{if(!officialById.has(o.student_id))officialById.set(o.student_id,o)});
+ const officialLines=[...officialById.values()].map(o=>{
+  const st=rosterStudents.find(x=>x.id===o.student_id);
+  return {no:o.roll_no,mat:String(o.school_matricule||'').trim(),name:String(o.full_name||'').trim()||((st?.last_name||'')+' '+(st?.first_name||'')).trim(),sid:o.student_id};
  });
  let nextNo=Math.max(0,...officialLines.map(l=>Number(l.no)||0));
  officialLines.forEach(line=>{if(line.no==null){line.no=++nextNo}});
  const missingStudents=rosterStudents.filter(st=>!officialById.has(st.id)).sort((a,b)=>String(a.last_name||'').localeCompare(String(b.last_name||''),'fr')||String(a.first_name||'').localeCompare(String(b.first_name||''),'fr'));
- const lines=officialLines.concat(missingStudents.map(st=>({no:++nextNo,mat:st.student_number||'',name:((st.last_name||'')+' '+(st.first_name||'')).trim(),sid:st.id})));
+ // Les élèves nouvellement inscrits apparaissent même sans matricule officiel.
+ // Ne jamais remplacer le matricule scolaire par un identifiant interne I2School.
+ const lines=officialLines.concat(missingStudents.map(st=>({no:++nextNo,mat:'',name:((st.last_name||'')+' '+(st.first_name||'')).trim(),sid:st.id})));
  const tests=assess||[];
  const resultsResult=tests.length?await fetchAllPages(()=>sb.from('assessment_results').select('assessment_id,student_id,score,status').in('assessment_id',tests.map(a=>a.id))):{data:[],error:null};
  const results=resultsResult.data,error=resultsResult.error;
