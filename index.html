@@ -695,6 +695,8 @@ function reportClassLabel(name){
  return m?(m[1]+' '+rest).trim():n;
 }
 async function printSchoolReport(classId,termId){
+ const cls=(M.eclasses||[]).find(c=>c.id===classId);
+ if(!cls?.academic_year_id){toast('Année scolaire de la classe introuvable.',true);return}
  const fetchAllPages=async makeQuery=>{
   const all=[];
   for(let from=0;;from+=50){
@@ -710,7 +712,7 @@ async function printSchoolReport(classId,termId){
   fetchAllPages(()=>sb.from('official_roster').select('roll_no,school_matricule,full_name,student_id').eq('class_id',classId).order('roll_no',{ascending:true})),
   sb.from('assessments').select('id,title,assessment_date,max_score,coefficient,status').eq('class_id',classId).eq('term_id',termId).eq('subject_id',M.english?.id).order('assessment_date',{ascending:true}).order('created_at',{ascending:true}).limit(6),
   sb.from('terms').select('name').eq('id',termId).maybeSingle(),
-  fetchAllPages(()=>sb.from('enrollments').select('student_id,students(id,first_name,last_name,student_number)').eq('class_id',classId).is('withdrawn_at',null))
+  fetchAllPages(()=>sb.from('enrollments').select('student_id,students(id,first_name,last_name,student_number)').eq('class_id',classId).eq('academic_year_id',cls.academic_year_id).is('withdrawn_at',null))
  ]);
  const official=officialResult.data,oe=officialResult.error;
  const assess=assessResult.data,ae=assessResult.error;
