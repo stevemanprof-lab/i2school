@@ -719,30 +719,31 @@ async function printSchoolReport(classId,termId){
  const term=termResult.data,te=termResult.error;
  const roster=rosterResult.data,re=rosterResult.error;
  if(oe||ae||te||re){toast((oe||ae||te||re).message,true);return}
- // La liste des inscriptions actives est l'unique source des élèves à imprimer.
- // Le registre officiel ne fournit que le numéro d'ordre et le matricule des élèves actifs.
+ // Les inscriptions actives déterminent les élèves à imprimer.
+ // Le matricule utilisé est exclusivement celui du registre officiel du lycée.
  const rosterStudents=[...new Map((roster||[]).map(x=>x.students).filter(Boolean).map(st=>[st.id,st])).values()];
  const activeIds=new Set(rosterStudents.map(st=>st.id));
  const officialById=new Map();
  (official||[]).filter(o=>o.student_id&&activeIds.has(o.student_id))
   .sort((a,b)=>(Number(a.roll_no)||999999)-(Number(b.roll_no)||999999))
   .forEach(o=>{if(!officialById.has(o.student_id))officialById.set(o.student_id,o)});
- // On construit les lignes depuis les élèves actuellement inscrits, jamais depuis le registre.
- // Ainsi, un ancien matricule ne peut pas faire réapparaître un élève retiré.
+ // Aucun identifiant I2School n'est utilisé comme matricule scolaire.
  const lines=rosterStudents.map(st=>{
   const o=officialById.get(st.id);
-  return {no:o?.roll_no??null,mat:String(o?.school_matricule||'').trim(),
-   name:((st.last_name||'')+' '+(st.first_name||'')).trim(),sid:st.id};
+  const matricule=String(o?.school_matricule||'').trim();
+  return {no:null,mat:matricule,name:((st.last_name||'')+' '+(st.first_name||'')).trim(),
+   sid:st.id,officialRoll:Number(o?.roll_no)||999999};
  });
+ // D'abord les élèves ayant un matricule officiel, dans l'ordre du registre.
+ // Les élèves sans matricule officiel sont placés à la fin, par ordre alphabétique.
  lines.sort((a,b)=>{
-  const an=Number(a.no),bn=Number(b.no);
-  if(Number.isFinite(an)&&an>0&&Number.isFinite(bn)&&bn>0)return an-bn;
-  if(Number.isFinite(an)&&an>0)return -1;
-  if(Number.isFinite(bn)&&bn>0)return 1;
+  const aHas=!!a.mat,bHas=!!b.mat;
+  if(aHas!==bHas)return aHas?-1:1;
+  if(aHas&&a.officialRoll!==b.officialRoll)return a.officialRoll-b.officialRoll;
   return a.name.localeCompare(b.name,'fr');
  });
- let nextNo=Math.max(0,...lines.map(l=>Number(l.no)||0));
- lines.forEach(line=>{if(line.no==null)line.no=++nextNo});
+ // Le numéro affiché est toujours continu, sans trous, quelle que soit la numérotation d'origine.
+ lines.forEach((line,index)=>{line.no=index+1;delete line.officialRoll});
  const tests=assess||[];
  const resultsResult=tests.length?await fetchAllPages(()=>sb.from('assessment_results').select('assessment_id,student_id,score,status').in('assessment_id',tests.map(a=>a.id))):{data:[],error:null};
  const results=resultsResult.data,error=resultsResult.error;
