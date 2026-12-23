@@ -765,7 +765,7 @@ async function printSchoolReport(classId,termId){
   pagesHtml.push('<div class="report-page'+(p+pageSize>=rowHtml.length?' last':'')+'"><table class="lst">'+tableHead+'<tbody>'+rowHtml.slice(p,p+pageSize).join('')+'</tbody></table></div>');
  }
  const reportPages=pagesHtml.join('');
- const title='RELEVE DE NOTES DU 1er TRIMESTRE 2026-2027';
+ const title='RELEVE DE NOTES DU '+String(term?.name||'TRIMESTRE').toUpperCase()+' 2026-2027';
  const win=window.open('','_blank');
  if(!win){toast('Autorisez les fenêtres pop-up pour imprimer le relevé.',true);return}
  const css='@page{size:A4 landscape;margin:8mm 9mm}*{box-sizing:border-box}html,body{margin:0;padding:0}body{font:11px Calibri,Arial,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
